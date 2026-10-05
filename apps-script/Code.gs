@@ -1,10 +1,10 @@
 /**
- * Market Game (marketgame.biz) — приём заявок на демо-игру.
+ * Market Game (marketgame.biz) — приём заявок на демо-игру и заявок агентов.
  *
  * Что делает:
  *   - принимает заявку с сайта, дописывает строку в Google-таблицу продаж
- *     (свой лист для палат, банков и спонсоров) и присылает уведомление
- *     в закрытую группу Telegram;
+ *     (свой лист для палат, банков, спонсоров и агентов) и присылает
+ *     уведомление в закрытую группу Telegram;
  *   - отдаёт сайту два открытых листа — «Сайт — палаты» и «Сайт — банки».
  *     Из них GitHub раз в час обновляет статусы палат на сайте. Наружу уходят
  *     только колонки из SITE_SHEETS ниже, даже если в лист добавить другие.
@@ -33,10 +33,11 @@
 var SHEETS = {
   chamber: 'Заявки — палаты',
   bank: 'Заявки — банки',
-  sponsor: 'Заявки — спонсоры'
+  sponsor: 'Заявки — спонсоры',
+  agent_application: 'Заявки — агенты'
 };
 
-var TYPE_LABEL = { chamber: 'Палата', bank: 'Банк', sponsor: 'Спонсор' };
+var TYPE_LABEL = { chamber: 'Палата', bank: 'Банк', sponsor: 'Спонсор', agent_application: 'Агент' };
 
 // Колонки каждого листа: [заголовок, поле заявки]
 var COLUMNS = {
@@ -57,6 +58,14 @@ var COLUMNS = {
     ['Дата', 'date'], ['Имя', 'name'], ['Должность', 'title'], ['Организация', 'org'],
     ['Отрасль', 'industry'], ['Email', 'email'], ['Телефон', 'phone'], ['Штаты', 'states'],
     ['Интерес', 'interest'], ['Пометка', 'note'], ['Сообщение', 'message'],
+    ['Страница', 'page'], ['Источник', 'referrer'], ['UTM', 'utm'], ['Статус', 'status']
+  ],
+  // Заявка агента со страницы /agents/
+  agent_application: [
+    ['Дата', 'date'], ['Роль', 'role'], ['Имя', 'name'], ['Email', 'email'], ['Телефон', 'phone'],
+    ['Город', 'city'], ['Штат или страна', 'region'], ['Часовой пояс', 'tz'], ['Профиль', 'profile'],
+    ['Что продаёт', 'sells'], ['С какими организациями работает', 'orgs'], ['Палаты', 'chambers'],
+    ['LinkedIn', 'linkedin'], ['Откуда узнал', 'source'], ['Комментарий', 'message'],
     ['Страница', 'page'], ['Источник', 'referrer'], ['UTM', 'utm'], ['Статус', 'status']
   ]
 };
@@ -114,6 +123,16 @@ function doPost(e) {
       interest: clean(data.interest, 60),
       hosts: clean(data.hosts, 10),
       industry: clean(data.industry, 100),
+      role: clean(data.role, 40),
+      city: clean(data.city, 100),
+      region: clean(data.region, 120),
+      tz: clean(data.tz, 80),
+      profile: clean(data.profile, 80),
+      sells: clean(data.sells, 300),
+      orgs: clean(data.orgs, 300),
+      chambers: clean(data.chambers, 300),
+      linkedin: clean(data.linkedin, 300),
+      source: clean(data.source, 80),
       note: clean(data.note, 200),
       message: clean(data.message, 2000),
       page: clean(data.page, 300),
@@ -122,7 +141,9 @@ function doPost(e) {
       status: 'Новая'
     };
 
-    if (!row.name || !row.org || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(row.email)) {
+    // У агента нет организации: ему достаточно имени и почты
+    var needsOrg = type !== 'agent_application';
+    if (!row.name || (needsOrg && !row.org) || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(row.email)) {
       return ok({ status: 'error', message: 'not enough contact data' });
     }
 
@@ -154,6 +175,7 @@ function doGet(e) {
     service: 'marketgame-biz-leads',
     hasToken: !!props.getProperty('BOT_TOKEN'),
     hasChatId: !!props.getProperty('CHAT_ID'),
+    leadTypes: Object.keys(SHEETS),
     siteSheets: {
       chambers: !!ss.getSheetByName(SITE_SHEETS.chambers.name),
       banks: !!ss.getSheetByName(SITE_SHEETS.banks.name)
@@ -274,6 +296,7 @@ function sendToTelegram(text) {
 }
 
 function notifyTelegram(row) {
+  if (row.type === 'agent_application') return notifyAgent(row);
   var lines = [
     '<b>marketgame.biz · заявка на демо · ' + TYPE_LABEL[row.type] + '</b>',
     row.note ? '<b>' + esc(row.note) + '</b>' : '',
@@ -290,6 +313,28 @@ function notifyTelegram(row) {
     row.interest ? 'Интерес: ' + esc(row.interest) : '',
     row.hosts ? 'Хотят своих ведущих' : '',
     row.industry ? 'Отрасль: ' + esc(row.industry) : '',
+    row.message ? '\n' + esc(row.message) : '',
+    row.utm ? '\nМетки: ' + esc(row.utm) : ''
+  ].filter(function (l) { return l !== ''; });
+  return sendToTelegram(lines.join('\n'));
+}
+
+/** Уведомление о заявке агента — свои поля, без «заявки на демо». */
+function notifyAgent(row) {
+  var lines = [
+    '<b>marketgame.biz · заявка агента · ' + esc(row.role || 'роль не выбрана') + '</b>',
+    '',
+    esc(row.name),
+    'Email: ' + esc(row.email),
+    row.phone ? 'Телефон: ' + esc(row.phone) : '',
+    [row.city, row.region].filter(String).length ? 'Где: ' + esc([row.city, row.region].filter(String).join(', ')) : '',
+    row.tz ? 'Пояс: ' + esc(row.tz) : '',
+    row.profile ? 'Профиль: ' + esc(row.profile) : '',
+    row.sells ? 'Продаёт: ' + esc(row.sells) : '',
+    row.orgs ? 'Работает с: ' + esc(row.orgs) : '',
+    row.chambers ? 'Палаты: ' + esc(row.chambers) : '',
+    row.linkedin ? 'LinkedIn: ' + esc(row.linkedin) : '',
+    row.source ? 'Откуда узнал: ' + esc(row.source) : '',
     row.message ? '\n' + esc(row.message) : '',
     row.utm ? '\nМетки: ' + esc(row.utm) : ''
   ].filter(function (l) { return l !== ''; });

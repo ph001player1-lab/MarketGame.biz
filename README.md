@@ -68,6 +68,7 @@ scripts/sync-sheet.mjs    выгрузка палат и банков из та�
 | Реквизиты компании | `src/_data/site.json` → `company` (см. ниже) |
 | День и время открытой игры штата | `src/_data/states.json` → поле `game` у штата |
 | Отменить открытую игру | `src/_data/schedule.json` → `exceptions` |
+| Страница агентов: условия ролей, сценарий калькулятора, воронка, новости, плейбук | `src/_data/agents.js` (цены — из `pricing.json`) |
 | Цвета, отступы, шрифты | `src/assets/css/site.css` |
 
 Цены хранятся **только** в `pricing.json`: карточки, таблицы, калькулятор,
@@ -188,14 +189,16 @@ Statistics), BLS (Business Employment Dynamics), SBA (данные по кред
 
 ## Заявки
 
-Форма — одна на три случая (палата, банк, спонсор), с разными полями.
-Заявка уходит в Google Apps Script, который пишет строку в таблицу продаж
-(свой лист для каждого типа) и присылает уведомление в Telegram — так же,
-как на marketgame.club. Адрес скрипта уже вписан в `src/_data/site.json` →
+Форма демо-игры — одна на три случая (палата, банк, спонсор), с разными
+полями. Заявка уходит в Google Apps Script, который пишет строку в таблицу
+продаж (свой лист для каждого типа) и присылает уведомление в Telegram — так
+же, как на marketgame.club. Тем же скриптом идут заявки агентов со страницы
+`/agents/` — тип `agent_application`, лист «Заявки — агенты». Адрес скрипта уже вписан в `src/_data/site.json` →
 `formEndpoint`.
 
 Проверка: откройте этот адрес в браузере. Должно прийти
-`"service":"marketgame-biz-leads"`, `"hasToken":true`, `"hasChatId":true`.
+`"service":"marketgame-biz-leads"`, `"hasToken":true`, `"hasChatId":true`,
+а в `"leadTypes"` — `"agent_application"`.
 Если `service` другой — развёрнут старый код, замените его на
 `apps-script/Code.gs`.
 
