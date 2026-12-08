@@ -23,6 +23,7 @@ const SAMPLE_MS = 10_000;
 const HISTORY = 360;              // час по 10 секунд
 const WINDOW = 5 * 60 * 1000;     // запросы за 5 минут
 const ALERT_EVERY = 3600 * 1000;
+const DEFAULT_LIMIT_GB = 500;
 
 const BOT_UA = /bot|crawl|spider|slurp|yandex|baidu|duckduck|preview|facebookexternalhit|curl|wget|python|go-http|java\/|headless|lighthouse|monitor|scan/i;
 export const TRAFFIC_CATS = {
@@ -232,7 +233,9 @@ export function createMetrics({ db, dataDir, repoDir, siteUrl, staffUrl, bot, us
       return [...m.values()].sort((a, b) => b.out - a.out).map((g) => ({ ...g, share: appOut ? g.out / appOut : 0 }));
     };
     const botReqs = cats.reduce((s, r) => s + r.br, 0), botOut = cats.reduce((s, r) => s + r.bo, 0);
-    const limitGb = Number(getSetting(db, 'traffic_limit_gb')) || 0;
+    // лимит тарифа: 500 ГБ в месяц, пока владелец не поменяет его в портале (0 — без лимита)
+    const savedLimit = getSetting(db, 'traffic_limit_gb');
+    const limitGb = savedLimit == null ? DEFAULT_LIMIT_GB : Number(savedLimit) || 0;
     return {
       month, since, days, out, in: inb, today: get(d), yesterday: get(addDays(d, -1)), avg, forecast: out + avg * left, limitGb,
       app: { out: appOut, reqs: appReqs, byCat: group('cat', (k) => TRAFFIC_CATS[k] || k),

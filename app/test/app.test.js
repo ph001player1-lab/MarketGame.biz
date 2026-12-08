@@ -319,9 +319,11 @@ test('server panel: lamps, red lamp goes to Telegram at most once an hour', asyn
   assert.deepEqual(tr.app.byHost.map((h) => [h.id, h.reqs]), [['marketgame.biz', 2], ['staff.marketgame.biz', 1], ['other', 1]]);
   assert.equal(tr.app.bots.reqs, 1);
   assert.equal(tr.days.length >= 28, true);
-  assert.equal(tr.limitGb, 0);
-  m2.setLimit(500);
-  assert.equal(m2.snapshot().traffic.limitGb, 500);
+  assert.equal(tr.limitGb, 500, 'по умолчанию 500 ГБ в месяц');
+  m2.setLimit(0);
+  assert.equal(m2.snapshot().traffic.limitGb, 0);
+  m2.setLimit(800);
+  assert.equal(m2.snapshot().traffic.limitGb, 800);
   assert.throws(() => m2.setLimit(-1), /Лимит/);
   const lh = m2.snapshot().lastHour;
   assert.equal(lh.length, 60);
