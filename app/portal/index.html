@@ -115,9 +115,13 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 .form .full{grid-column:1/-1}
 /* диалоги */
-.dl{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
-.dl__main{flex:999 1 560px;min-width:0;display:grid;gap:12px}
-.dl__side{flex:1 1 360px;min-width:0;position:sticky;top:76px}
+/* список разговоров — узкая колонка, переписка — большая часть страницы */
+.dl{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:16px;align-items:start}
+.dl__list{max-height:calc(100vh - 150px);overflow:auto;padding:2px}
+.dl__side{min-width:0;position:sticky;top:70px}
+.dl__list .drow .who{flex-basis:100%}
+.dl__list .drow .who span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media(max-width:899px){.dl{grid-template-columns:minmax(0,1fr)}.dl__list{max-height:none}.dl__side{position:static}}
 .fun{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .fun div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
 .fun small{display:block;color:var(--mute);font-weight:700;font-size:12.5px}
@@ -134,6 +138,14 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
 .ds--live{background:#FBE3DE;color:#8E2414}.ds--human{background:#DCE8F7;color:#123E70}.ds--lead{background:#DDF1E5;color:#145C36}.ds--abandoned{background:#FFF0D6;color:#6B4200}.ds--none{background:var(--soft);color:var(--mute)}
 .dpanel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px}
 .dpanel .msgs{max-height:52vh;overflow:auto;padding-right:4px}
+@media(min-width:900px){
+  .dpanel{height:calc(100vh - 92px);grid-template-rows:auto auto minmax(0,1fr) auto;padding:16px 18px}
+  .dpanel .msgs{max-height:none;height:100%;padding:4px 8px 4px 0;align-content:start}
+  .dpanel .msg{max-width:72%;font-size:15.5px}
+  .dtop2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;align-items:start}
+  .dtop2 .map6{grid-template-columns:repeat(3,1fr)}
+}
+.dtop2{display:grid;gap:10px}
 .msg--owner{justify-self:end;background:color-mix(in oklab,var(--green) 18%,var(--card))}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#C23A24;animation:dot 1.2s infinite;margin-right:5px}
 @keyframes dot{50%{opacity:.25}}
@@ -315,12 +327,10 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
           <button type="button" data-days="30" aria-pressed="false">30 дней</button>
         </div>
       </div>
+      <div class="fun" id="funnel"></div>
+      <div class="fchips" id="dchips" role="group" aria-label="Фильтр" style="margin:12px 0"></div>
       <div class="dl">
-        <div class="dl__main">
-          <div class="fun" id="funnel"></div>
-          <div class="fchips" id="dchips" role="group" aria-label="Фильтр"></div>
-          <div class="list" id="dlist"></div>
-        </div>
+        <div class="list dl__list" id="dlist"></div>
         <aside class="dl__side" id="dside"><div class="empty">Выберите разговор слева — здесь будет переписка.</div></aside>
       </div>
     </section>
@@ -567,6 +577,7 @@ function liveBadge(counts) {
 }
 function renderDialogs() {
   const { funnel: f, counts, dialogs, statuses } = DLG.data;
+  if (!DLG.sel && dialogs.length && matchMedia('(min-width:900px)').matches) setTimeout(() => { if (!DLG.sel) loadDialog(dialogs[0].id, true).catch(() => {}); }, 0);
   liveBadge(counts);
   for (const b of document.querySelectorAll('[data-days]')) b.setAttribute('aria-pressed', String(+b.dataset.days === DLG.days));
   $('#funnel').innerHTML = [
@@ -596,21 +607,31 @@ async function loadDialog(id, quiet) {
 }
 function renderDialog(d) {
   const side = $('#dside');
+  // опрос раз в 5 секунд не перерисовывает то же самое и не сбивает прокрутку, если вы читаете выше
+  const key = [d.id, d.updated_at, d.transcript.length, d.status, d.summary].join('|');
+  if (DLG.key === key && side.querySelector('.dpanel')) return;
+  DLG.key = key;
+  const prev = side.querySelector('.msgs');
+  const keep = prev && side.dataset.id === d.id && prev.scrollHeight - prev.scrollTop - prev.clientHeight > 40 ? prev.scrollTop : null;
+  side.dataset.id = d.id;
   side.innerHTML = `<div class="dpanel">
     <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
       <div><b style="font-size:17px">${esc(d.title)}</b><br><small style="color:var(--mute)">${fmtTime(d.created_at)} · ${d.turns} сообщ.${d.style ? ' · стиль ответа: ' + esc(STYLE_LABEL[d.style] || d.style) : ''}</small></div>
       <span class="ds ds--${d.status}">${esc(DLG.data?.statuses?.[d.status] || d.status)}</span>
     </div>
-    ${d.ai ? `<div class="hint">${esc(d.summary)}${d.outcome ? `<br><b>${d.lead_id ? 'Итог' : 'Причина'}:</b> ${esc(d.outcome)}` : ''}</div>` : ''}
-    ${d.map && d.map.processes && Object.keys(d.map.processes).length ? mapBlocks(d.map) : ''}
+    <div class="dtop2">${d.ai ? `<div class="hint">${esc(d.summary)}${d.outcome ? `<br><b>${d.lead_id ? 'Итог' : 'Причина'}:</b> ${esc(d.outcome)}` : ''}</div>` : '<div></div>'}
+    ${d.map && d.map.processes && Object.keys(d.map.processes).length ? mapBlocks(d.map) : ''}</div>
     ${transcript(d.transcript)}
     ${d.lead_id ? `<button class="btn btn--sm" type="button" data-open-lead="${d.lead_id}">Открыть заявку № ${d.lead_id}</button>` : ''}
   </div>`;
-  const msgs = side.querySelector('.msgs'); if (msgs) msgs.scrollTop = msgs.scrollHeight;
+  const msgs = side.querySelector('.msgs'); if (msgs) msgs.scrollTop = keep ?? msgs.scrollHeight;
   side.querySelector('[data-open-lead]')?.addEventListener('click', (e) => { openTab('leads'); openLead(Number(e.target.dataset.openLead)); });
 }
 $('#dchips').onclick = (e) => { const b = e.target.closest('[data-filter]'); if (!b) return; DLG.filter = b.dataset.filter; renderDialogs(); };
-$('#dlist').onclick = (e) => { const r = e.target.closest('[data-dialog]'); if (r) loadDialog(r.dataset.dialog).catch((err) => toast(err.message)); };
+$('#dlist').onclick = (e) => {
+  const r = e.target.closest('[data-dialog]'); if (!r) return;
+  loadDialog(r.dataset.dialog).then(() => { if (!matchMedia('(min-width:900px)').matches) $('#dside').scrollIntoView({ behavior: 'smooth', block: 'start' }); }).catch((err) => toast(err.message));
+};
 for (const b of document.querySelectorAll('[data-days]')) b.onclick = () => { DLG.days = +b.dataset.days; loadDialogs().catch((e) => toast(e.message)); };
 
 /* ---------- расходы ---------- */
