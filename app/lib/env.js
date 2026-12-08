@@ -7,8 +7,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+// На сервере файл лежит вне папки с кодом: ENV_FILE=/opt/marketgame/.env
+export const ENV_FILE = process.env.ENV_FILE || path.join(ROOT, '.env');
 
-export function loadEnv(file = path.join(ROOT, '.env')) {
+export function loadEnv(file = ENV_FILE) {
   if (!fs.existsSync(file)) return;
   for (const raw of fs.readFileSync(file, 'utf8').split('\n')) {
     const line = raw.trim();
@@ -25,7 +27,7 @@ export function loadEnv(file = path.join(ROOT, '.env')) {
  * Записать значения в app/.env, сохранив остальные строки. Файл доступен
  * только владельцу процесса (права 600).
  */
-export function writeEnv(values, file = path.join(ROOT, '.env')) {
+export function writeEnv(values, file = ENV_FILE) {
   const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n') : [];
   const left = { ...values };
   const out = lines.map((line) => {

@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ROOT, loadEnv, config } from './lib/env.js';
+import { ROOT, ENV_FILE, loadEnv, config } from './lib/env.js';
 import { openDb, getSetting } from './lib/db.js';
 import { HttpError, readJson, send, cookies, cookie, clientIp, serveStatic, rateLimiter } from './lib/http.js';
 import { createBot } from './lib/telegram.js';
@@ -256,7 +256,7 @@ async function main() {
   }
   const db = openDb(cfg.dataDir);
   const bot = createBot({ token: cfg.botToken, ownerCode: cfg.ownerCode, db, log });
-  cfg.envFile = path.join(ROOT, '.env');
+  cfg.envFile = ENV_FILE;
   // После сохранения ключей на /setup процесс выходит, systemd запускает его снова с новым .env
   const app = createApp({ cfg, db, bot, log, onSetupSaved: () => setTimeout(() => process.exit(0), 700) });
   app.expenses.seed(path.join(ROOT, 'content', 'expenses.seed.json'));

@@ -1,0 +1,26 @@
+[Unit]
+Description=Market Game: сайт, консультант и портал
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=marketgame
+Group=marketgame
+WorkingDirectory=/opt/marketgame/repo/app
+Environment=NODE_ENV=production
+Environment=ENV_FILE=/opt/marketgame/.env
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning server.js
+Restart=always
+RestartSec=1
+# Ограничения: процесс пишет только в свою папку
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/marketgame
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

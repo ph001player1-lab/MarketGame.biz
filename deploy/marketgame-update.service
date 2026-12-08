@@ -1,0 +1,7 @@
+[Unit]
+Description=Market Game: обновление с GitHub, домены Caddy, копия базы
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/marketgame-update
