@@ -13,6 +13,9 @@ export function createBot({ token, ownerCode, db, log = console }) {
   const enabled = Boolean(token);
   let offset = 0;
   let stopped = false;
+  // Для проверки состояния: когда опрос последний раз прошёл и чем кончилась ошибка
+  let lastOk = 0;
+  let lastError = null;
 
   async function api(method, body) {
     const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
@@ -45,7 +48,8 @@ export function createBot({ token, ownerCode, db, log = console }) {
     const msg = update.message;
     if (!msg || !msg.text || !msg.chat) return;
     const [cmd, arg] = msg.text.trim().split(/\s+/, 2);
-    const reply = (text) => api('sendMessage', { chat_id: msg.chat.id, text, parse_mode: 'HTML' }).catch(() => {});
+    const reply = (text) => api('sendMessage', { chat_id: msg.chat.id, text, parse_mode: 'HTML' })
+      .catch((err) => { lastError = err.message; log.error('[bot] ответ не ушёл:', err.message); });
 
     if (cmd === '/start' && ownerCode && arg === ownerCode) {
       setSetting(db, 'owner_chat_id', msg.chat.id);
@@ -60,19 +64,32 @@ export function createBot({ token, ownerCode, db, log = console }) {
     return reply('Это служебный бот Market Game. Чтобы поговорить с консультантом, откройте marketgame.biz.');
   }
 
+  // Если у бота остался вебхук (бота раньше подключали к другому сервису),
+  // Telegram не отдаёт сообщения через getUpdates. Снимаем его.
+  async function dropWebhook() {
+    try { await api('deleteWebhook', { drop_pending_updates: false }); } catch (err) { log.warn('[bot] deleteWebhook:', err.message); }
+  }
+
   async function loop() {
     let pause = 1000;
+    await dropWebhook();
     while (!stopped) {
       try {
         const updates = await api('getUpdates', { offset, timeout: 25, allowed_updates: ['message'] });
+        lastOk = Date.now();
+        lastError = null;
         for (const u of updates) {
           offset = u.update_id + 1;
-          await handle(u);
+          const t = u.message?.text || '';
+          log.info('[bot] сообщение из чата', u.message?.chat?.id, t.split(/\s+/)[0] || '(не текст)');
+          await handle(u).catch((err) => log.error('[bot] ошибка ответа:', err.message));
         }
         pause = 1000;
       } catch (err) {
         if (stopped) break;
+        lastError = err.message;
         log.error('[bot] ошибка опроса:', err.message);
+        if (/webhook/i.test(err.message)) await dropWebhook();
         await new Promise((r) => setTimeout(r, pause));
         pause = Math.min(pause * 2, 60_000);
       }
@@ -82,6 +99,7 @@ export function createBot({ token, ownerCode, db, log = console }) {
   return {
     enabled,
     linked: () => Boolean(ownerChat()),
+    health: () => ({ polling: Boolean(lastOk) && Date.now() - lastOk < 90_000, error: lastError }),
     notify,
     start() {
       if (!enabled) { log.warn('[bot] TELEGRAM_BOT_TOKEN не задан — бот выключен'); return; }

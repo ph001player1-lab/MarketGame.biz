@@ -74,7 +74,8 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, setup
       return send(res, 200, { ai: consultant.enabled(), processes: PROCESSES });
     }
     if (url.pathname === '/api/health' && req.method === 'GET') {
-      return send(res, 200, { ok: true, ai: consultant.enabled(), bot: bot.enabled, linked: bot.linked() });
+      const h = bot.health ? bot.health() : {};
+      return send(res, 200, { ok: true, ai: consultant.enabled(), bot: bot.enabled, linked: bot.linked(), botPolling: h.polling ?? null, botError: h.error ?? null });
     }
     if (url.pathname !== '/api/chat' && url.pathname !== '/api/lead') throw new HttpError(404, 'not_found');
     if (req.method !== 'POST') throw new HttpError(405, 'method');
