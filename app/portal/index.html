@@ -603,7 +603,7 @@ function renderDialogs() {
   $('#dlist').innerHTML = list.length ? list.map((d) => `<button type="button" class="drow" data-dialog="${esc(d.id)}" aria-current="${d.id === DLG.sel}">
       <span class="ds ds--${d.status}">${d.status === 'live' ? '<span class="dot"></span>' : ''}${d.lead_id ? 'Заявка № ' + d.lead_id : esc(statuses[d.status])}</span>
       <span class="who"><b>${esc(d.title)}</b><span>${esc(d.summary || '…')}${d.outcome && !d.lead_id ? ' · ' + esc(d.outcome) : ''}</span></span>
-      ${d.style ? `<span class="chip">стиль: ${esc(STYLE_LABEL[d.style] || d.style)}</span>` : ''}
+      ${d.lang === 'en' ? '<span class="chip" title="Английская версия сайта">EN</span>' : ''}${d.style ? `<span class="chip">стиль: ${esc(STYLE_LABEL[d.style] || d.style)}</span>` : ''}
       <small>${fmtTime(d.updated_at)} · ${d.turns} сообщ.</small></button>`).join('')
     : `<div class="empty">${DLG.data.dialogs.length ? 'В этом фильтре пусто.' : 'Разговоров за этот период нет. Как только посетитель напишет консультанту, разговор появится здесь — даже если он не оставит контакт.'}</div>`;
 }

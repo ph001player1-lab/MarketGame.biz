@@ -28,17 +28,27 @@ const list = (v) => (Array.isArray(v) ? v.map((x) => clean(x, 60)).filter(Boolea
 export const ORDER_VIAS = ['WhatsApp', 'Telegram', 'Телефон'];
 const isMax = (t) => /(^|[^a-zа-яё0-9_@])(max|макс)([^a-zа-яё0-9_]|$)/i.test(String(t || ''));
 
-/** Текст ошибки для клиента или '' — если заявку можно принимать. */
-export function checkOrder({ name, via, contact, size }) {
+const ORDER_ERRORS = {
+  ru: { name: 'Укажите, как к вам обращаться.', max: 'С мессенджером MAX мы не работаем. Укажите телефон, WhatsApp или Telegram.',
+    via: 'Выберите, как связаться: WhatsApp, Telegram или телефон.', tg: 'Укажите ник в Telegram (@имя) или номер телефона.',
+    phone: 'Укажите номер полностью, с кодом страны.', size: 'Укажите, сколько сотрудников в бизнесе.' },
+  en: { name: 'Please tell us your name.', max: 'We don’t work with the MAX messenger. Please give a phone number, WhatsApp or Telegram.',
+    via: 'Choose how to reach you: WhatsApp, Telegram or phone.', tg: 'Give your Telegram username (@name) or a phone number.',
+    phone: 'Give the full number with the country code.', size: 'Please tell us how many people work in the business.' }
+};
+
+/** Текст ошибки для клиента или '' — если заявку можно принимать. lang: 'ru' или 'en' (английская версия сайта). */
+export function checkOrder({ name, via, contact, size }, lang = 'ru') {
+  const E = ORDER_ERRORS[lang] || ORDER_ERRORS.ru;
   const c = String(contact || '').trim();
-  if (!String(name || '').trim()) return 'Укажите, как к вам обращаться.';
-  if (isMax(via) || isMax(c)) return 'С мессенджером MAX мы не работаем. Укажите телефон, WhatsApp или Telegram.';
-  if (!ORDER_VIAS.includes(via)) return 'Выберите, как связаться: WhatsApp, Telegram или телефон.';
+  if (!String(name || '').trim()) return E.name;
+  if (isMax(via) || isMax(c)) return E.max;
+  if (!ORDER_VIAS.includes(via)) return E.via;
   const digits = c.replace(/\D/g, '');
   if (via === 'Telegram') {
-    if (!/^@?[A-Za-z0-9_]{4,32}$/.test(c.replace(/^https?:\/\/t\.me\//, '')) && digits.length < 10) return 'Укажите ник в Telegram (@имя) или номер телефона.';
-  } else if (digits.length < 10 || digits.length > 15) return 'Укажите номер полностью, с кодом страны.';
-  if (!String(size || '').trim()) return 'Укажите, сколько сотрудников в бизнесе.';
+    if (!/^@?[A-Za-z0-9_]{4,32}$/.test(c.replace(/^https?:\/\/t\.me\//, '')) && digits.length < 10) return E.tg;
+  } else if (digits.length < 10 || digits.length > 15) return E.phone;
+  if (!String(size || '').trim()) return E.size;
   return '';
 }
 

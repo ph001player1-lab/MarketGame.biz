@@ -171,7 +171,7 @@ export function createBotConfig({ db, defaultModel }) {
     const rows = KEYS.map((k) => `| ${PROCESSES[k].ru} | ${cell(k, 'launch')} | ${cell(k, 'monthly')} |`);
     const NAMES = { RUB: 'рублях', USD: 'долларах', EUR: 'евро' };
     const D = PRICING.fxDate ? PRICING.fxDate.split('-').reverse().join('.') : '';
-    const rateNote = conv ? `Цены в ${NAMES[cur]} переведены из ${NAMES[PRICING.currency]} по курсу ${PRICING.fxSource === 'manual' ? 'Market Game' : `ЦБ РФ${D ? ` на ${D}` : ''}`} и округлены. Называй клиенту цены в ${NAMES[cur]}; в скобках — цена в ${NAMES[PRICING.currency]}, её называй, только если клиент сам попросит.` : '';
+    const rateNote = conv ? `Цены в ${NAMES[cur]} переведены из ${NAMES[PRICING.currency]} по курсу ${PRICING.fxSource === 'manual' ? 'Market Game' : `ЦБ РФ${D ? ` на ${D}` : ''}`} и округлены. Называй клиенту цены в ${NAMES[cur]}; в скобках — цена в ${NAMES[PRICING.currency]}, её называй, только если клиент сам попросит или пишет не по-русски (английская версия сайта): тогда называй цены в ${NAMES[PRICING.currency]} из скобок.` : '';
     return ['## Цены', '', `Платят за каждый процесс: запуск разово и подписка в месяц. ${PRICING.note}`.trim(), '',
       '| Процесс | Запуск | Подписка в месяц |', '|---|---|---|', ...rows, '', ...(rateNote ? [rateNote, ''] : []),
       'Итоговую сумму набора считает сервер: её возвращает инструмент update_business_map в поле quote. Сам суммы не складывай и скидок не обещай. Цены выше — базовые, точная цена — после аудита. Начать можно с одного процесса, чаще всего начинают с продаж.'].join('\n');

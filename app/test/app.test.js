@@ -14,6 +14,7 @@ import { createBotConfig } from '../lib/botconfig.js';
 import { createUsage } from '../lib/usage.js';
 import { createMetrics, parseNetDev } from '../lib/metrics.js';
 import { createApp } from '../server.js';
+import { buildEn } from '../scripts/build-en.mjs';
 
 const quiet = { info() {}, warn() {}, error() {} };
 
@@ -76,6 +77,25 @@ test('leads: consultation request needs name, phone/WhatsApp/Telegram (not MAX) 
   assert.match(checkOrder({ ...ok, via: 'Почта', contact: 'a@b.c' }), /WhatsApp, Telegram/);
   assert.match(checkOrder({ ...ok, name: ' ' }), /обращаться/);
   assert.equal(checkOrder({ ...ok, via: 'Telegram', contact: '@max_rent' }), '', 'a nick with max inside is fine');
+});
+
+test('English site: built from the Russian page, fully translated, form messages in English', () => {
+  const site = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'site');
+  const ru = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
+  const en = fs.readFileSync(path.join(site, 'en', 'index.html'), 'utf8');
+  assert.equal(buildEn(ru), en, 'после правки site/index.html запустите node scripts/build-en.mjs');
+  assert.match(en, /<html lang="en">/);
+  const text = en.replace(/<style>[\s\S]*?<\/style>/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
+  assert.deepEqual([...new Set(text.match(/[А-Яа-яЁё]+/g) || [])], ['Русский'], 'на английской странице не осталось русского текста');
+  for (const doc of ['privacy', 'consent']) {
+    const html = fs.readFileSync(path.join(site, 'en', doc, 'index.html'), 'utf8').replace(/<style>[\s\S]*?<\/style>/g, '');
+    assert.match(html, /<html lang="en">/);
+    assert.deepEqual([...new Set(html.match(/[А-Яа-яЁё]+/g) || [])].sort(), ['ЛЮДУМ', 'КОР', 'ООО', 'Русский'].sort());
+  }
+  const ok = { name: 'John', via: 'WhatsApp', contact: '+44 7700 900123', size: '6–15' };
+  assert.equal(checkOrder(ok, 'en'), '');
+  assert.match(checkOrder({ ...ok, size: '' }, 'en'), /how many people/);
+  assert.match(checkOrder({ ...ok, via: 'MAX' }, 'en'), /MAX messenger/);
 });
 
 test('leads: create notifies owner, lost needs a reason, notes log stage changes', async () => {
@@ -430,8 +450,8 @@ test('server: host routing, portal login, leads and expenses API', async (t) => 
   assert.equal(r.json.leadId, 1);
   assert.match(sent[0], /на консультацию с формы на сайте/);
   assert.match(sent[0], /Сотрудников: 6–15/);
-  // Документы открываются по короткому адресу
-  for (const page of ['/privacy', '/consent']) {
+  // Документы и английская версия открываются по короткому адресу
+  for (const page of ['/privacy', '/consent', '/en/', '/en', '/en/privacy', '/en/consent']) {
     r = await request(port, { host: site, path: page });
     assert.equal(r.status, 200, page);
   }

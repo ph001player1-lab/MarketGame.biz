@@ -79,6 +79,7 @@ export function createDialogs({ db, bot, timeZone, staffUrl, apiKey, client: inj
       outcome: r.outcome || null,
       ai: Boolean(r.summary),
       style: r.style || null,
+      lang: /^\/en(\/|$)/.test(r.page || '') ? 'en' : 'ru',
       hasMap: Boolean(map.processes && Object.keys(map.processes).length)
     };
   }

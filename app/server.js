@@ -92,7 +92,9 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
     const ip = clientIp(req);
     if (url.pathname === '/api/config' && req.method === 'GET') {
       // цены для простого сценария без ИИ — в валюте для клиентов, как их называет консультант
-      const prices = PRICING.show ? { currency: clientCurrency(), items: Object.fromEntries(Object.entries(PROCESSES).map(([k, v]) => [k, { ru: v.ru, launch: clientPrice(k, 'launch'), monthly: clientPrice(k, 'monthly') }])) } : null;
+      // английская страница берёт цены в валюте прайса (base…)
+      const prices = PRICING.show ? { currency: clientCurrency(), baseCurrency: PRICING.currency, items: Object.fromEntries(Object.entries(PROCESSES).map(([k, v]) => [k,
+        { ru: v.ru, launch: clientPrice(k, 'launch'), monthly: clientPrice(k, 'monthly'), baseLaunch: v.launch, baseMonthly: v.monthly }])) } : null;
       return send(res, 200, { ai: consultant.enabled(), prices, styles: Object.fromEntries(Object.entries(STYLES).map(([k, v]) => [k, v.label])) });
     }
     if (url.pathname === '/api/health' && req.method === 'GET') {
@@ -121,7 +123,8 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
       const body = await readJson(req);
       const out = await consultant.reply({
         chatId: typeof body.chatId === 'string' ? body.chatId.slice(0, 40) : null,
-        text: body.text, ip, page: body.page, utm: body.utm, context: body.context, style: typeof body.style === 'string' ? body.style : null
+        text: body.text, ip, page: body.page, utm: body.utm, context: body.context, style: typeof body.style === 'string' ? body.style : null,
+        lang: body.lang === 'en' ? 'en' : 'ru'
       });
       return send(res, 200, out);
     }
@@ -137,7 +140,8 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
       if (body.website || (Number(body.elapsed) > 0 && Number(body.elapsed) < 2000)) return send(res, 200, { ok: true });
       if (!leadLimit(ip)) throw new HttpError(429, 'slow_down', 'Слишком много заявок. Попробуйте позже');
       const keys = (Array.isArray(body.processes) ? body.processes : []).filter((k) => PROCESSES[k]);
-      const problem = checkOrder(body);
+      const lang = body.lang === 'en' ? 'en' : 'ru';
+      const problem = checkOrder(body, lang);
       if (problem) throw new HttpError(400, 'bad_lead', problem);
       try {
         const id = await leads.create({

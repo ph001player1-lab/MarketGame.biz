@@ -275,7 +275,7 @@ export function createConsultant({ db, leads, apiKey, model: defaultModel, botcf
     return { chatId: chat.id, reply: null, human: true, options: [], map: chat.map, leadId: chat.lead_id || null };
   }
 
-  async function reply({ chatId, text, ip, page, utm, context, style }) {
+  async function reply({ chatId, text, ip, page, utm, context, style, lang = 'ru' }) {
     const message = String(text || '').trim().slice(0, MAX_TEXT);
     if (!message) throw new HttpError(400, 'empty');
 
@@ -298,6 +298,8 @@ export function createConsultant({ db, leads, apiKey, model: defaultModel, botcf
 
     const at = now();
     let prefix = chat.turns === 0 && context ? `[Клиент открыл консультанта из блока сайта: ${String(context).slice(0, 80)}]\n` : '';
+    // английская версия сайта: отвечать по-английски, цены — в валюте прайса
+    if (chat.turns === 0 && lang === 'en') prefix += '[Посетитель на английской версии сайта: отвечай по-английски, цены называй в валюте прайса — она в скобках]\n';
     // Выбранный стиль сообщаем модели пометкой в начале сообщения: история при этом только дописывается
     if (chat.style && chat.style !== chat.styleSent) { prefix += cfg.styleNote(chat.style) + '\n'; chat.styleSent = chat.style; }
     const userTurn = { role: 'user', content: prefix + message };

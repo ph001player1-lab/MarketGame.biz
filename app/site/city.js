@@ -2,15 +2,46 @@
    прокачивает шесть процессов, прибыль растёт (цифры — пример), в конце кнопка консультанта. Нужен three.js r128 (/vendor/three.min.js). */
 {
 // ---------------------------------------------------------------- data
-const PROC = [
-  // b: how it is now; a: after the upgrade, «was → now» rows ([label, was, now]) or a plain line
-  {n:'Маркетинг', c:'#FF6B4A', b:['2 канала','35 заявок в месяц'], a:[['Каналов','2','26'],['Заявок в месяц','35','350']], add:'+2,0 млн · маркетинг'},
-  {n:'Продажи', c:'#4D6BFF', b:['ответ за 3 часа','конверсия 8%'], a:[['Ответ','3 часа','10 секунд'],['Конверсия','8%','22%']], add:'+2,8 млн · продажи'},
-  {n:'Финансы', c:'#E3A93F', b:['расхождения в кассе','кассовые разрывы'], a:[['Расхождения','есть','нет'],['Кассовые разрывы','есть','нет'],'Есть прибыль и резервный фонд'], add:'+2,5 млн · финансы'},
-  {n:'Персонал', c:'#8FA2FF', b:['обучение 3 недели','текучка 40%'], a:[['Обучение','3 недели','1 день'],'Текучки нет, есть кадровый резерв'], add:'+2,5 млн · персонал'},
-  {n:'Производство', c:'#5B5F6E', b:['40 заказов в месяц','срывы сроков 30%'], a:[['Заказов в месяц','40','120'],['Срывы сроков','30%','2%']], add:'+2,7 млн · производство'},
-  {n:'Логистика', c:'#2FB39A', b:['доставка 3 дня','потери 7%'], a:[['Доставка','3 дня','24 часа'],['Потери','7%','0,5%']], add:'+2,5 млн · логистика'}];
-const PROFIT = [['5,0','×1,0'],['7,0','×1,4'],['9,8','×2,0'],['12,3','×2,5'],['14,8','×3,0'],['17,5','×3,5'],['20,0','×4,0']];
+// ---------------------------------------------------------------- language: <html lang> picks Russian or English
+const LANG = /^en/i.test(document.documentElement.lang) ? 'en' : 'ru';
+const TX = LANG === 'en' ? {
+  names: ['Marketing', 'Sales', 'Finance', 'HR', 'Production', 'Logistics'],
+  before: [['2 channels', '35 leads a month'], ['reply in 3 hours', 'conversion 8%'], ['cash discrepancies', 'cash gaps'], ['onboarding 3 weeks', 'turnover 40%'], ['40 orders a month', 'missed deadlines 30%'], ['delivery 3 days', 'losses 7%']],
+  after: [[['Channels', '2', '26'], ['Leads a month', '35', '350']], [['Reply', '3 hours', '10 seconds'], ['Conversion', '8%', '22%']],
+    [['Discrepancies', 'yes', 'none'], ['Cash gaps', 'yes', 'none'], 'Profit and a reserve fund'], [['Onboarding', '3 weeks', '1 day'], 'No turnover, a talent pool'],
+    [['Orders a month', '40', '120'], ['Missed deadlines', '30%', '2%']], [['Delivery', '3 days', '24 hours'], ['Losses', '7%', '0.5%']]],
+  add: ['+$24K · marketing', '+$34K · sales', '+$30K · finance', '+$30K · HR', '+$32K · production', '+$30K · logistics'],
+  profit: [['$60K', '×1.0'], ['$84K', '×1.4'], ['$118K', '×2.0'], ['$148K', '×2.5'], ['$178K', '×3.0'], ['$210K', '×3.5'], ['$240K', '×4.0']],
+  pv: v => v, wasNow: (a, b) => `was ${a} → now ${b}`, start: 'before automation', noEngine: 'Could not load the 3D engine', coin: '$', open: 'OPEN',
+  tower: ['AI AUTOMATION', 'FOR BUSINESS'], band: 'AI automation services', owner: 'Business owner',
+  bubs: [['Best offer!', 'Leads ×10', 'You’ll love it!', 'Channels: 2 → 26'], ['Welcome!', 'Reply in 10 seconds', 'Conversion 8% → 22%'],
+    ['Turns out, the company makes a profit', 'No discrepancies', 'No cash gaps', 'A reserve fund'],
+    ['Job crafting', 'Well-being', 'Work-life balance', 'Growing potential', 'All positions filled'], ['Orders +200%', 'Quality +40%', 'On-time orders: 98%'],
+    ['Delivery 3× faster', 'On-time deliveries: 99%', 'Cargo intact: 99.5%']],
+  profitTwo: ['Turns out, the company', 'makes a profit'],
+  help: 'Help!', price: 'This will cost a lot of money', deal: 'Deal!', noMoney: 'No money', yourProfit: 'Your profit!',
+  ads: [['BEST', 'OFFER'], ['YOU’LL', 'LOVE IT'], ['NEW', 'ARRIVALS']]
+} : {
+  names: ['Маркетинг', 'Продажи', 'Финансы', 'Персонал', 'Производство', 'Логистика'],
+  before: [['2 канала', '35 заявок в месяц'], ['ответ за 3 часа', 'конверсия 8%'], ['расхождения в кассе', 'кассовые разрывы'], ['обучение 3 недели', 'текучка 40%'], ['40 заказов в месяц', 'срывы сроков 30%'], ['доставка 3 дня', 'потери 7%']],
+  after: [[['Каналов', '2', '26'], ['Заявок в месяц', '35', '350']], [['Ответ', '3 часа', '10 секунд'], ['Конверсия', '8%', '22%']],
+    [['Расхождения', 'есть', 'нет'], ['Кассовые разрывы', 'есть', 'нет'], 'Есть прибыль и резервный фонд'], [['Обучение', '3 недели', '1 день'], 'Текучки нет, есть кадровый резерв'],
+    [['Заказов в месяц', '40', '120'], ['Срывы сроков', '30%', '2%']], [['Доставка', '3 дня', '24 часа'], ['Потери', '7%', '0,5%']]],
+  add: ['+2,0 млн · маркетинг', '+2,8 млн · продажи', '+2,5 млн · финансы', '+2,5 млн · персонал', '+2,7 млн · производство', '+2,5 млн · логистика'],
+  profit: [['5,0', '×1,0'], ['7,0', '×1,4'], ['9,8', '×2,0'], ['12,3', '×2,5'], ['14,8', '×3,0'], ['17,5', '×3,5'], ['20,0', '×4,0']],
+  pv: v => v + ' млн ₽', wasNow: (a, b) => `было ${a} млн → стало ${b} млн ₽`, start: 'до автоматизации', noEngine: 'Не удалось загрузить 3D-движок', coin: '₽', open: 'ОТКРЫТО',
+  tower: ['ИИ АВТОМАТИЗАЦИЯ', 'ДЛЯ БИЗНЕСА'], band: 'Услуги по ИИ автоматизации', owner: 'Владелец бизнеса',
+  bubs: [['Лучшее предложение!', 'Заявок ×10', 'Вам понравится!', 'Каналов: 2 → 26'], ['Добро пожаловать!', 'Ответ за 10 секунд', 'Конверсия 8% → 22%'],
+    ['Оказывается, в компании есть прибыль', 'Расхождений нет', 'Кассовых разрывов нет', 'Есть резервный фонд'],
+    ['Джоб-крафтинг', 'Well-being', 'Баланс работы и жизни', 'Реализация потенциала', 'Все позиции закрыты'], ['Заказов +200%', 'Качество +40%', 'Заказы в срок: 98%'],
+    ['Доставка быстрее в 3 раза', 'Доставок в срок: 99%', 'Сохранность грузов 99,5%']],
+  profitTwo: ['Оказывается, в компании', 'есть прибыль'],
+  help: 'Помогите!', price: 'Это будет стоить столько денег', deal: 'Договорились!', noMoney: 'Денег нет', yourProfit: 'Ваша прибыль!',
+  ads: [['ЛУЧШЕЕ', 'ПРЕДЛОЖЕНИЕ'], ['ВАМ', 'ПОНРАВИТСЯ'], ['НОВИНКИ', 'УЖЕ ЗДЕСЬ']]
+};
+// b: how it is now; a: after the upgrade, «was → now» rows ([label, was, now]) or a plain line
+const PROC = ['#FF6B4A', '#4D6BFF', '#E3A93F', '#8FA2FF', '#5B5F6E', '#2FB39A'].map((c, i) => ({n: TX.names[i], c, b: TX.before[i], a: TX.after[i], add: TX.add[i]}));
+const PROFIT = TX.profit;
 const VALS = [5,7,9.8,12.3,14.8,17.5,20];
 const ARR0 = 44.1;   // the engineer reaches marketing; the owner's evening scene comes first
 const T = ARR0 + 71.5, P = 15, END = T - 1.6;
@@ -26,15 +57,15 @@ function setStep(k) {
   if (k === shownStep) return;
   const grew = k > shownStep && shownStep >= 0; shownStep = k;
   if (grew) { const pf = $('#c3-pf'); pf.classList.remove('gain'); void pf.offsetWidth; pf.classList.add('gain'); }
-  $('#c3-pv').textContent = PROFIT[k][0] + ' млн ₽'; $('#c3-pm').textContent = PROFIT[k][1];
-  $('#c3-pm').className = 'c3-chip' + (k ? ' up' : ''); $('#c3-pw').textContent = k === PROC.length ? `было ${PROFIT[0][0]} млн → стало ${PROFIT[k][0]} млн ₽` : k ? PROC[k - 1].add : 'до автоматизации';
+  $('#c3-pv').textContent = TX.pv(PROFIT[k][0]); $('#c3-pm').textContent = PROFIT[k][1];
+  $('#c3-pm').className = 'c3-chip' + (k ? ' up' : ''); $('#c3-pw').textContent = k === PROC.length ? TX.wasNow(PROFIT[0][0], PROFIT[k][0]) : k ? PROC[k - 1].add : TX.start;
   [...$('#c3-bars').children].forEach((b, i) => { if (i) b.style.transform = i <= k ? 'scaleY(1)' : 'scaleY(0)'; });
   PROC.forEach((p, i) => $('#c3-m' + i).classList.toggle('on', i < k));
 }
 setStep(0);
 
 const boot = () => {
-if (!window.THREE) { $('#c3-load').textContent = 'Не удалось загрузить 3D-движок'; return; }
+if (!window.THREE) { $('#c3-load').textContent = TX.noEngine; return; }
 // ================================================================ renderer, light, day and night
 const stage = $('#c3-stage'), cv = $('#c3-cv');
 const R = new THREE.WebGLRenderer({canvas: cv, antialias: true, powerPreference: 'high-performance'});
@@ -210,7 +241,7 @@ function icon(g, kind, x, y, s, color) {
   g.save(); g.translate(x, y); g.scale(s / 100, s / 100); g.strokeStyle = color; g.fillStyle = color; g.lineWidth = 9; g.lineCap = g.lineJoin = 'round';
   if (kind === 'mega') { g.beginPath(); g.moveTo(-30, -14); g.lineTo(18, -36); g.lineTo(18, 36); g.lineTo(-30, 14); g.closePath(); g.stroke(); g.beginPath(); g.moveTo(-30, -14); g.lineTo(-40, -14); g.lineTo(-40, 14); g.lineTo(-30, 14); g.stroke(); g.beginPath(); g.moveTo(-22, 14); g.lineTo(-14, 38); g.stroke(); g.beginPath(); g.arc(22, 0, 26, -.7, .7); g.stroke(); }
   if (kind === 'bag') { g.beginPath(); g.moveTo(-32, -14); g.lineTo(32, -14); g.lineTo(38, 40); g.lineTo(-38, 40); g.closePath(); g.stroke(); g.beginPath(); g.arc(0, -16, 18, Math.PI, 0); g.stroke(); }
-  if (kind === 'coin') { g.beginPath(); g.arc(0, 0, 40, 0, 7); g.stroke(); g.font = `800 56px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('₽', 0, 4); }
+  if (kind === 'coin') { g.beginPath(); g.arc(0, 0, 40, 0, 7); g.stroke(); g.font = `800 56px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(TX.coin, 0, 4); }
   if (kind === 'people') { [[-22, 0], [22, 0], [0, -6]].forEach(([dx, dy], i) => { g.beginPath(); g.arc(dx, dy - 22, i === 2 ? 15 : 12, 0, 7); g.stroke(); g.beginPath(); g.arc(dx, dy + 30, i === 2 ? 26 : 20, Math.PI, 0); g.stroke(); }); }
   if (kind === 'gear') { g.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = i % 2 ? 30 : 40; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.stroke(); g.beginPath(); g.arc(0, 0, 12, 0, 7); g.stroke(); }
   if (kind === 'truck') { g.strokeRect(-42, -22, 50, 40); g.beginPath(); g.moveTo(8, -8); g.lineTo(30, -8); g.lineTo(42, 8); g.lineTo(42, 18); g.lineTo(8, 18); g.stroke(); g.beginPath(); g.arc(-24, 26, 9, 0, 7); g.stroke(); g.beginPath(); g.arc(26, 26, 9, 0, 7); g.stroke(); }
@@ -441,7 +472,7 @@ function sprite(color, op, parent, at) { const s = new THREE.Sprite(new THREE.Sp
   BUILD.push({u, old, neu, extra: {blink, bl, led, ledT}}); }
 // --- sales: a small corner shop becomes a big store
 { const u = 1; const old = place(u);
-  const shop = canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#C9D2EA'; g.fillRect(0, 0, w, h); for (let i = 0; i < 10; i++) { g.fillStyle = `rgba(255,255,255,${.12 + rnd() * .1})`; g.beginPath(); g.ellipse(rnd() * w, rnd() * 80, 10 + rnd() * 20, 4 + rnd() * 6, 0, 0, 7); g.fill(); } g.fillStyle = '#5E6A8E'; g.fillRect(40, 90, 260, 166); g.fillRect(340, 90, 120, 166); const gr = g.createLinearGradient(0, 90, 0, 250); gr.addColorStop(0, '#EEF3FA'); gr.addColorStop(1, '#BFCBE0'); g.fillStyle = gr; g.fillRect(48, 98, 244, 150); g.fillStyle = '#F6E7C4'; g.fillRect(348, 98, 104, 158); g.fillStyle = '#C0563A'; for (let i = 0; i < 5; i++) g.fillRect(70 + i * 42, 190, 26, 40); g.fillStyle = '#4D6BFF'; g.font = `800 30px ${FONT}`; g.fillText('ОТКРЫТО', 356, 140); }, null, (g) => { g.fillStyle = '#FFE0A0'; g.fillRect(48, 98, 244, 150); g.fillRect(348, 98, 104, 158); });
+  const shop = canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#C9D2EA'; g.fillRect(0, 0, w, h); for (let i = 0; i < 10; i++) { g.fillStyle = `rgba(255,255,255,${.12 + rnd() * .1})`; g.beginPath(); g.ellipse(rnd() * w, rnd() * 80, 10 + rnd() * 20, 4 + rnd() * 6, 0, 0, 7); g.fill(); } g.fillStyle = '#5E6A8E'; g.fillRect(40, 90, 260, 166); g.fillRect(340, 90, 120, 166); const gr = g.createLinearGradient(0, 90, 0, 250); gr.addColorStop(0, '#EEF3FA'); gr.addColorStop(1, '#BFCBE0'); g.fillStyle = gr; g.fillRect(48, 98, 244, 150); g.fillStyle = '#F6E7C4'; g.fillRect(348, 98, 104, 158); g.fillStyle = '#C0563A'; for (let i = 0; i < 5; i++) g.fillRect(70 + i * 42, 190, 26, 40); g.fillStyle = '#4D6BFF'; g.font = `800 30px ${FONT}`; g.fillText(TX.open, 356, 140); }, null, (g) => { g.fillStyle = '#FFE0A0'; g.fillRect(48, 98, 244, 150); g.fillRect(348, 98, 104, 158); });
   const side = fmat(facadeTex(3, 1, {base: '#C9D2EA', frame: '#5E6A8E', lit: .5, peel: true}), {r: .9});
   fbox(5, 3, 3.8, fmat(shop, {r: .8}), side, mat('#8E97B5', {r: .8}), 0, 1.5, -.2, old); roofEdge(5, 3.8, 3, -.2, '#7C86A6', old);
   const stripeO = canvasTex(256, 32, (g, w, h) => { for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#F2E9DA' : '#C9876E'; g.fillRect(i * 16, 0, 16, h); } });
@@ -493,7 +524,7 @@ let wobble = null;
   let y = 0;
   floors.forEach(([s, h], i) => { const f = fmat(facadeTex(Math.max(2, Math.round(s)), 1, {base: ['#BDB5CE', '#B7AFC9', '#ADA4C2', '#A59BBB', '#9C92B4', '#958AAD', '#8E84A8'][i], frame: '#5E5478', glass1: '#EEF0FA', glass2: '#AEB3D0', lit: .5, peel: true}), {r: .85}); const m = fbox(s, h, s, f, f, mat('#8A7FA6'), (i % 2 ? .12 : -.1), y + h / 2, (i % 2 ? -.1 : .1), wobble); m.rotation.y = (i % 2 ? .04 : -.03); y += h; });
   box(6.3, .2, 6.3, mat('#6E6488'), 0, y + .1, 0, wobble);
-  const big = grp(0, y - .85, 3.22, wobble); box(5.4, 1.2, .12, mat('#F2E6CF'), 0, 0, 0, big); plane(5.2, 1.1, new THREE.MeshStandardMaterial({map: canvasTex(1024, 220, (g, w, h) => { g.fillStyle = '#F2E6CF'; g.fillRect(0, 0, w, h); icon(g, 'people', 110, h / 2, 130, '#7E5FB0'); g.fillStyle = '#5E3F92'; g.font = `800 140px ${FONT}`; g.textBaseline = 'middle'; g.fillText('ПЕРСОНАЛ', 210, h / 2 + 8); }), roughness: .9}), 0, 0, .07, big);
+  const big = grp(0, y - .85, 3.22, wobble); box(5.4, 1.2, .12, mat('#F2E6CF'), 0, 0, 0, big); plane(5.2, 1.1, new THREE.MeshStandardMaterial({map: canvasTex(1024, 220, (g, w, h) => { g.fillStyle = '#F2E6CF'; g.fillRect(0, 0, w, h); icon(g, 'people', 110, h / 2, 130, '#7E5FB0'); g.fillStyle = '#5E3F92'; g.font = `800 140px ${FONT}`; g.textBaseline = 'middle'; g.fillText(TX.names[3].toUpperCase(), 210, h / 2 + 8); }), roughness: .9}), 0, 0, .07, big);
   [[-2.5, 1], [2.5, -1]].forEach(([x, s]) => { const p = box(.16, 6.6, .16, mat('#9A7B5B'), x, 3.1, 2.5 * s * .1, old); p.rotation.z = -s * .3; });
   const tape = canvasTex(128, 16, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#1A1A1A' : '#FFC94A'; g.beginPath(); g.moveTo(i * 16, 0); g.lineTo(i * 16 + 12, 0); g.lineTo(i * 16 + 4, h); g.lineTo(i * 16 - 8, h); g.fill(); } });
   [[0, 1.6], [1.6, 0], [0, -1.6], [-1.6, 0]].forEach(([x, z], i) => { const t = box(i % 2 ? .04 : 3.2, .16, i % 2 ? 3.2 : .04, new THREE.MeshStandardMaterial({map: tape}), x, .8, z, old); cyl(.04, .04, .9, mat('#FF6B4A'), x + (i % 2 ? 0 : 1.6), .45, z + (i % 2 ? 1.6 : 0), old, 6); });
@@ -553,7 +584,7 @@ const MGFX = (() => {
   // two-line neon sign, on the city side and on the road side
   const signT = canvasTex(1024, 380, (c, w, h) => {
     c.fillStyle = '#15161B'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle';
-    const lines = [['ИИ АВТОМАТИЗАЦИЯ', h * .33, 150], ['ДЛЯ БИЗНЕСА', h * .72, 128]];
+    const lines = [[TX.tower[0], h * .33, 150], [TX.tower[1], h * .72, 128]];
     lines.forEach(([t2, y, max]) => { fit(c, t2, w - 70, max); c.shadowColor = '#FF6B4A'; c.shadowBlur = 28; c.fillStyle = '#FF6B4A'; for (let i = 0; i < 3; i++) c.fillText(t2, w / 2, y); c.shadowBlur = 6; c.fillStyle = '#FFFFFF'; c.fillText(t2, w / 2, y); });
   });
   const signMat = new THREE.MeshBasicMaterial({map: signT, toneMapped: false}), backM = mat('#15161B', {r: .35, m: .3});
@@ -561,7 +592,7 @@ const MGFX = (() => {
   box(.16, SH2 + .1, SW + .1, backM, E + .1, SY, 0, g); plane(SW, SH2, signMat, E + .19, SY, 0, g, 0, Math.PI / 2);
   box(SW + .1, SH2 + .1, .16, backM, 0, SY, E + .1, g); plane(SW, SH2, signMat, 0, SY, E + .19, g);
   // the "services" band over the entrance on the city side
-  const bandT = canvasTex(1024, 110, (c, w, h) => { c.fillStyle = '#FF6B4A'; c.fillRect(0, 0, w, h); fit(c, 'Услуги по ИИ автоматизации', w - 60, 70); c.fillStyle = '#FFFFFF'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Услуги по ИИ автоматизации', w / 2, h / 2 + 3); });
+  const bandT = canvasTex(1024, 110, (c, w, h) => { c.fillStyle = '#FF6B4A'; c.fillRect(0, 0, w, h); fit(c, TX.band, w - 60, 70); c.fillStyle = '#FFFFFF'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(TX.band, w / 2, h / 2 + 3); });
   const bandMat = new THREE.MeshBasicMaterial({map: bandT, toneMapped: false});
   box(.1, .66, 5.4, mat('#FF6B4A', {r: .5}), E + .05, 4.7, 1.0, g); plane(5.3, .6, bandMat, E + .11, 4.7, 1.0, g, 0, Math.PI / 2);
   // running line around the tower
@@ -827,10 +858,9 @@ const SPOT = [[3.35, 6.55], [15.3, 7.0], [21.0, 6.75], [28.6, -6.2], [28.7, -15.
 const engineer = human({top: '#3A4870', jacket: '#34405E', pants: '#5A6375', helmet: '#FFFFFF', pony: true, hair: '#4A3122', tablet: true, stripes: true, skin: SKIN[0], iris: '#3E6E9A', scale: 1.42});
 const andr = PROC.map((_, u) => { const a = android(u); TOOLS[u](a.tool); return a; });
 // every android reports what got better (illustrative numbers, same example business as the cards)
-const BUBS = [['Лучшее предложение!', 'Заявок ×10', 'Вам понравится!', 'Каналов: 2 → 26'], ['Добро пожаловать!', 'Ответ за 10 секунд', 'Конверсия 8% → 22%'], ['Оказывается, в компании есть прибыль', 'Расхождений нет', 'Кассовых разрывов нет', 'Есть резервный фонд'],
-  ['Джоб-крафтинг', 'Well-being', 'Баланс работы и жизни', 'Реализация потенциала', 'Все позиции закрыты'], ['Заказов +200%', 'Качество +40%', 'Заказы в срок: 98%'], ['Доставка быстрее в 3 раза', 'Доставок в срок: 99%', 'Сохранность грузов 99,5%']]
+const BUBS = TX.bubs
   .map((list, u) => list.map(txt => bubble(txt, ['#FF6B4A', '#4D6BFF', '#E3A93F', '#7F93F5', '#5B5F6E', '#2FB39A'][u])));
-scene.remove(BUBS[2][0]); BUBS[2][0] = richBubble(['Оказывается, в компании', 'есть прибыль'], '#E3A93F', 1.25, 'happy');
+scene.remove(BUBS[2][0]); BUBS[2][0] = richBubble(TX.profitTwo, '#E3A93F', 1.25, 'happy');
 const BURST = PROC.map(() => { const g = grp(); const parts = []; for (let i = 0; i < 30; i++) { const s = glow(i % 3 ? '#FFC94A' : '#FFFFFF', .7, 0, 0, 0, g, 0, 0, 1); s.userData.v = new THREE.Vector3(rnd() - .5, rnd() * .9 + .2, rnd() - .5).normalize().multiplyScalar(3 + rnd() * 3); parts.push(s); } const ring = mesh(new THREE.TorusGeometry(1, .08, 8, 48), mat('#FFC94A', {basic: true, t: true, o: .8}), 0, 0, 0, g, false); ring.rotation.x = Math.PI / 2; g.visible = false; return {g, parts, ring}; });
 const LOOKS = [
   {style: 'short', top: '#FF8A70', jacket: null, hair: '#3B2A20', pants: '#3A4256'}, {style: 'long', top: '#FFFFFF', jacket: '#6FBF8B', hair: '#8A5A2B', pants: '#2C43C4', iris: '#3A7A4A'},
@@ -964,7 +994,7 @@ function tag(text, h = .82) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({map: t, transparent: true, depthTest: false, toneMapped: false}));
   s.scale.set(h * c.width / 128, h, 1); s.renderOrder = 11; s.visible = false; scene.add(s); SPEECH.push(s); return s;
 }
-const ownerTag = tag('Владелец бизнеса', .9);
+const ownerTag = tag(TX.owner, .9);
 // hand-drawn emoji, so they look the same on every device
 function heartPath(g, x, y, r) { g.beginPath(); g.moveTo(x, y + r * .9); g.bezierCurveTo(x - r * 1.6, y - r * .1, x - r * .8, y - r * 1.25, x, y - r * .45); g.bezierCurveTo(x + r * .8, y - r * 1.25, x + r * 1.6, y - r * .1, x, y + r * .9); g.closePath(); }
 function emojiFace(g, cx, cy, r, kind) {
@@ -978,7 +1008,7 @@ function emojiFace(g, cx, cy, r, kind) {
   }
   if (kind === 'money') {
     g.fillStyle = '#1F9D55'; g.font = `800 ${r * .62}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    [-1, 1].forEach(s => g.fillText('₽', cx + s * r * .36, cy - r * .16));
+    [-1, 1].forEach(s => g.fillText(TX.coin, cx + s * r * .36, cy - r * .16));
     g.fillStyle = ink; g.beginPath(); g.moveTo(cx - r * .56, cy + r * .2); g.quadraticCurveTo(cx, cy + r * .95, cx + r * .56, cy + r * .2); g.closePath(); g.fill();
     g.fillStyle = '#7FD18B'; g.fillRect(cx - r * .2, cy + r * .36, r * .4, r * .44); g.strokeStyle = '#1F9D55'; g.lineWidth = r * .04; g.strokeRect(cx - r * .2, cy + r * .36, r * .4, r * .44);
   }
@@ -1019,7 +1049,7 @@ function emojiBubble(kinds, w) {
 }
 const heartTex = canvasTex(128, 128, (g) => { g.fillStyle = '#FF3B5C'; heartPath(g, 64, 66, 44); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(46, 50, 10, 6, -.6, 0, 7); g.fill(); });
 const HEARTS = [...Array(8)].map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({map: heartTex, transparent: true, depthWrite: false, toneMapped: false})); s.visible = false; SUPER.add(s); return s; });
-const OB = {help: bubble('Помогите!', '#2A2D36', 1.4), price: bubble('Это будет стоить столько денег', '#4D6BFF', 1.3), contract: bubble('Договорились!', '#1FA35C', 1.4), noMoney: bubble('Денег нет', '#E0392B', 1.4), sigh: emojiBubble(['sad'], 2.2), profit: bubble('Ваша прибыль!', '#E3A93F', 1.4), wow: emojiBubble(['money', 'hearts'], 3.6)};
+const OB = {help: bubble(TX.help, '#E0392B', 1.4), price: bubble(TX.price, '#4D6BFF', 1.3), contract: bubble(TX.deal, '#1FA35C', 1.4), noMoney: bubble(TX.noMoney, '#E0392B', 1.4), sigh: emojiBubble(['sad'], 2.2), profit: bubble(TX.yourProfit, '#E3A93F', 1.4), wow: emojiBubble(['money', 'hearts'], 3.6)};
 const SPARK = (() => { const g = grp(); const parts = []; for (let i = 0; i < 18; i++) { const s = glow(i % 2 ? '#FFE27A' : '#9CF0A6', .5, 0, 0, 0, g, 0, 0, 1); s.userData.v = new THREE.Vector3(rnd() - .5, rnd() * .8 + .3, rnd() - .5).normalize().multiplyScalar(1.4 + rnd() * 1.4); parts.push(s); } g.visible = false; return {g, parts}; })();
 const STAND = V3(23.5, 6.7), KIOSK_WIN = V3(23.5, 5.8), BANK_MEET = V3(22.9, 6.75);
 const CONTRACT = grp(); CONTRACT.scale.setScalar(2.4); CONTRACT.visible = false;
@@ -1241,7 +1271,7 @@ let ledPhase = -1;
 function drawLed(t, on) {
   const ph = on ? Math.floor(t / 2.2) % 3 : 9; if (ph === ledPhase) return; ledPhase = ph;
   const m = BUILD[0].extra, g = m.led.getContext('2d');
-  const msg = [['ЛУЧШЕЕ', 'ПРЕДЛОЖЕНИЕ'], ['ВАМ', 'ПОНРАВИТСЯ'], ['НОВИНКИ', 'УЖЕ ЗДЕСЬ']][ph] || ['', ''];
+  const msg = TX.ads[ph] || ['', ''];
   const gr = g.createLinearGradient(0, 0, 512, 320); gr.addColorStop(0, '#FF6B4A'); gr.addColorStop(1, '#7A2BFF'); g.fillStyle = gr; g.fillRect(0, 0, 512, 320);
   g.fillStyle = '#FFFFFF'; g.font = `800 64px ${FONT}`; g.textAlign = 'center'; g.fillText(msg[0], 256, 140); g.font = `800 54px ${FONT}`; g.fillText(msg[1], 256, 215);
   g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < 320; y += 6) g.fillRect(0, y, 512, 2);
