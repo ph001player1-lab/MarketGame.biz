@@ -263,6 +263,13 @@ details p{color:var(--mute);margin:0 0 16px}
 .bot__order:hover{background:var(--btn2)}
 .bot__order:disabled{background:var(--soft);color:var(--mute);box-shadow:none;cursor:default}
 .bot__order svg{width:17px;height:17px;flex:none}
+.bot__style{flex:none;display:flex;gap:6px;align-items:center;padding:8px 16px;border-bottom:1.5px solid var(--line);overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.bot__style::-webkit-scrollbar{display:none}
+.bot__style span{flex:none;font-size:13px;font-weight:700;color:var(--mute)}
+.bot__style button{flex:none;min-height:32px;padding:4px 11px;border:1.5px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);font-weight:700;font-size:13.5px;cursor:pointer}
+.bot__style button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(max-width:440px){.bot__style{gap:4px;padding:8px 10px;justify-content:space-between}.bot__style span{display:none}.bot__style button{padding:4px 8px;font-size:13px}}
+.msg--note{align-self:center;max-width:100%;background:transparent;border:1px dashed var(--line);color:var(--mute);font-size:13px;font-weight:700;padding:4px 10px}
 @media(max-width:440px){.bot__order-x{display:none}}
 .cf__err{color:var(--red);font-weight:700;font-size:14px;margin:0}
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:8px;margin:14px 0}
@@ -478,7 +485,7 @@ details p{color:var(--mute);margin:0 0 16px}
   <div class="c3-wrap">
     <div class="c3-head">
       <h1 id="c3-h">Сейчас ИИ внедряют все. Почему? <span>Это влияет на прибыль.</span></h1>
-      <div class="c3-profit" aria-live="polite">
+      <div class="c3-profit" id="c3-pf" aria-live="polite">
         <div><small>Прибыль в месяц · пример</small>
           <div class="c3-pnum"><b id="c3-pv">5,0 млн ₽</b><span class="c3-chip" id="c3-pm">×1,0</span></div>
           <div class="c3-why" id="c3-pw">до автоматизации</div></div>
@@ -530,6 +537,7 @@ details p{color:var(--mute);margin:0 0 16px}
   <aside class="bot__panel" role="dialog" aria-modal="true" aria-labelledby="botT">
     <div class="bot__head"><div><b id="botT">Консультант Market Game</b><span>ИИ · отвечает сразу</span></div><button class="x" type="button" data-close aria-label="Закрыть">×</button></div>
     <div class="bot__quick"><button class="bot__order" type="button" data-order><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="currentColor"/></svg><span>Заказать консультацию<span class="bot__order-x"> с менеджером</span></span></button></div>
+    <div class="bot__style" id="bstyle" role="group" aria-label="Как отвечать" hidden></div>
     <div class="map" aria-label="Схема вашего бизнеса"><p class="map__t" id="mapT">Схема вашего бизнеса</p><div class="city" id="city"></div><p class="map__hint" id="mapHint">Блоки появятся по ходу разговора.</p></div>
     <div class="log" id="log" aria-live="polite"></div>
     <div class="bchips" id="bchips"></div>

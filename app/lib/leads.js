@@ -3,6 +3,7 @@
 
 import { now, parseJson } from './db.js';
 import { escapeHtml } from './telegram.js';
+import { money } from './catalog.js';
 
 export const STATUSES = [
   ['new', 'Новая'],
@@ -17,7 +18,6 @@ const STATUS_KEYS = STATUSES.map((s) => s[0]);
 // Отказ — только с причиной (как в рабочем портале проката)
 export const LOST_REASONS = ['Дорого', 'Не сейчас', 'Не отвечает', 'Сделает сам', 'Другое'];
 
-const money = (n) => `$${Number(n).toLocaleString('en-US')}`;
 
 const clean = (v, max = 300) => (v == null ? '' : String(v).replace(/\s+/g, ' ').trim().slice(0, max));
 const list = (v) => (Array.isArray(v) ? v.map((x) => clean(x, 60)).filter(Boolean).slice(0, 10) : []);
@@ -80,7 +80,7 @@ export function createLeads({ db, bot, staffUrl }) {
     else if (lead.size) lines.push(`Сотрудников: ${escapeHtml(lead.size)}`);
     if (lead.processes.length) lines.push(`Процессы: ${escapeHtml(lead.processes.join(', '))}`);
     if (lead.pains.length) lines.push(`Красные зоны: ${escapeHtml(lead.pains.join(', '))}`);
-    if (lead.quote && lead.quote.launch) lines.push(`Набор: ${money(lead.quote.launch)} запуск + ${money(lead.quote.monthly)} в месяц${lead.quote.bonusGame ? ' · игра в подарок' : ''}`);
+    if (lead.quote && lead.quote.launch) lines.push(`Набор: ${money(lead.quote.launch, lead.quote.currency)} запуск + ${money(lead.quote.monthly, lead.quote.currency)} в месяц`);
     if (lead.recommendation) lines.push(`Рекомендация: ${escapeHtml(lead.recommendation)}`);
     if (lead.comment) lines.push('', escapeHtml(lead.comment));
     lines.push('', `Открыть в портале: ${staffUrl}/#lead-${id}`);

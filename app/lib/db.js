@@ -24,7 +24,7 @@ create table if not exists leads (
   chat_id text,
   name text, via text, contact text, comment text,
   industry text, size text, processes text, pains text, recommendation text,
-  quote text,                             -- цена набора: {launch, monthly, currency, bonusGame}
+  quote text,                             -- цена набора: {launch, monthly, currency}
   status text not null default 'new',
   lost_reason text,
   source text not null default 'consultant'
@@ -70,6 +70,18 @@ create table if not exists expenses (
   notes text,
   active integer not null default 1
 );
+create table if not exists ai_usage (
+  id integer primary key autoincrement,
+  at text not null,
+  day text not null,          -- местный день владельца
+  purpose text not null,      -- consultant: ответы на сайте, summary: итоги диалогов
+  model text not null,
+  input integer not null default 0, output integer not null default 0,
+  cache_read integer not null default 0, cache_write integer not null default 0,
+  cost real not null default 0, -- USD по ценам из lib/models.js
+  ms integer, ok integer not null default 1, chat_id text
+);
+create index if not exists ai_usage_day on ai_usage (day);
 create table if not exists reminders_sent (
   expense_id integer not null,
   due_date text not null,
@@ -88,7 +100,8 @@ export function openDb(dataDir) {
   const has = (table, col) => db.prepare(`pragma table_info(${table})`).all().some((c) => c.name === col);
   const cols = [['leads', 'quote', 'text'], ['leads', 'lost_reason', 'text'],
     ['chats', 'summary_title', 'text'], ['chats', 'summary', 'text'], ['chats', 'outcome', 'text'],
-    ['chats', 'summary_turns', 'integer'], ['chats', 'human_until', 'integer'], ['chats', 'notified_at', 'integer']];
+    ['chats', 'summary_turns', 'integer'], ['chats', 'human_until', 'integer'], ['chats', 'notified_at', 'integer'],
+    ['chats', 'style', 'text']];
   for (const [table, col, type] of cols) {
     if (!has(table, col)) db.exec(`alter table ${table} add column ${col} ${type}`);
   }

@@ -137,6 +137,85 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
 .msg--owner{justify-self:end;background:color-mix(in oklab,var(--green) 18%,var(--card))}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#C23A24;animation:dot 1.2s infinite;margin-right:5px}
 @keyframes dot{50%{opacity:.25}}
+.msg--event{justify-self:center;max-width:100%;background:transparent;border:1px dashed var(--line);color:var(--mute);font-size:13px;font-weight:700;padding:4px 10px}
+.sheet__in--wide{width:min(980px,100%)}
+/* система: модель и расход */
+.models{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.model{text-align:left;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:11px 13px;cursor:pointer;display:grid;gap:4px}
+.model b{font-size:16px}
+.model small{color:var(--mute)}
+.model span{font-size:13.5px}
+.model[aria-pressed=true]{border-color:var(--green);box-shadow:0 0 0 2px var(--green)}
+.model[aria-pressed=true] b::after{content:" · сейчас";color:var(--green);font-size:13px}
+.sp{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px}
+.sp div{background:var(--soft);border-radius:12px;padding:9px 12px}
+.sp small{display:block;color:var(--mute);font-weight:700;font-size:12.5px}
+.sp b{font-size:22px;font-weight:800}
+.sp i{display:block;font-style:normal;color:var(--mute);font-size:12.5px}
+.bars{display:flex;align-items:flex-end;gap:2px;height:70px;margin:6px 0 2px}
+.bars span{flex:1;background:color-mix(in oklab,var(--blue) 70%,transparent);border-radius:3px 3px 0 0;min-height:2px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.tbl th{color:var(--mute);font-size:12.5px;text-transform:uppercase;letter-spacing:.04em}
+.tbl td.n{text-align:right;font-variant-numeric:tabular-nums}
+/* прайс */
+.pf{display:grid;gap:10px}
+.pf__top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.pf__top label{min-width:150px}
+.pf__top .grow{flex:1 1 320px}
+.pf__chk{display:flex!important;align-items:center;gap:8px;color:var(--ink)!important;font-size:15px!important}
+.pf__chk input{width:auto}
+.pf__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+.pp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.pp h3{grid-column:1/-1;margin:0;font-size:17px}
+.pp .full{grid-column:1/-1}
+.pp textarea{min-height:84px}
+.pf__save{position:sticky;bottom:10px;display:flex;gap:10px;align-items:center;justify-self:start;background:var(--bg);padding:6px;border-radius:12px}
+/* настройка ботов */
+.kb{display:grid;gap:10px}
+.kb__s{display:grid;gap:6px}
+.kb__s textarea{min-height:120px;font-size:14.5px;line-height:1.5}
+.kb__h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.kb__h b{font-size:15.5px}
+.stl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.stl div{background:var(--soft);border-radius:12px;padding:9px 12px;font-size:14px}
+.stl b{display:block;font-size:15px}
+.sysprompt{white-space:pre-wrap;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--soft);border-radius:12px;padding:12px;max-height:60vh;overflow:auto;margin:8px 0 0}
+.hist{display:grid;gap:6px}
+.hist div{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px}
+/* сервер: приборная панель */
+.ck{--k-bg:#0A0D12;--k-pan:#0F141B;--k-line:#1E2732;--k-txt:#D3DEE9;--k-mute:#7F91A3;--k-cyan:#46C8F0;--k-green:#3CF07F;--k-amber:#FFC94A;--k-red:#FF5A4A;
+  background:var(--k-bg);color:var(--k-txt);border:1px solid #000;border-radius:18px;padding:14px;display:grid;gap:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.ck__msg{border:1px solid var(--k-line);background:var(--k-pan);border-radius:8px;padding:10px 12px;color:var(--k-green);font-weight:700;font-size:13.5px}
+.ck__msg--warning{color:var(--k-red)}.ck__msg--caution{color:var(--k-amber)}
+.ck__top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--k-mute);font-size:12.5px}
+.ck__top b{color:var(--k-txt)}
+.ann{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+.lamp{min-height:46px;display:grid;place-items:center;text-align:center;border-radius:6px;border:1px solid #232C37;background:#131922;color:#46525F;font-weight:800;font-size:10.5px;line-height:1.25;letter-spacing:.09em;text-transform:uppercase;padding:6px;cursor:default}
+.lamp--caution{background:#33260A;border-color:#D99A1E;color:var(--k-amber);box-shadow:inset 0 0 14px rgba(255,201,74,.28),0 0 10px rgba(255,201,74,.18)}
+.lamp--warning{background:#3A0F0C;border-color:#FF4D3D;color:#FF7A6C;box-shadow:inset 0 0 14px rgba(255,77,61,.35),0 0 12px rgba(255,77,61,.3);animation:lampb 1.1s steps(2,jump-none) infinite}
+.lamp--ok{background:#0C2A18;border-color:#25B85E;color:var(--k-green);box-shadow:inset 0 0 14px rgba(60,240,127,.22),0 0 10px rgba(60,240,127,.15)}
+@keyframes lampb{50%{opacity:.55}}
+@media(prefers-reduced-motion:reduce){.lamp--warning{animation:none}}
+.ck__sec{border:1px solid var(--k-line);background:var(--k-pan);border-radius:12px;padding:12px 14px}
+.ck__h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;align-items:baseline}
+.ck__h b{color:var(--k-cyan);letter-spacing:.14em;font-size:12.5px}
+.ck__h span{color:var(--k-mute);font-size:12.5px}
+.gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 14px}
+.g{display:grid;justify-items:center;align-content:start;gap:3px;text-align:center}
+.g svg.gs{width:100%;max-width:210px;height:auto}
+.g b{color:var(--k-cyan);font-size:11.5px;letter-spacing:.12em}
+.g small{color:var(--k-mute);font-size:12px}
+.spark{display:flex;align-items:center;gap:6px;color:var(--k-mute);font-size:11px}
+.spark svg{width:150px;height:22px;background:#0A0D12;border:1px solid var(--k-line);border-radius:3px}
+.ck__eng{display:grid;grid-template-columns:minmax(0,400px) 1fr;gap:12px;align-items:start}
+@media(max-width:820px){.ck__eng{grid-template-columns:1fr}}
+.ck__eng .gauges{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:6px}
+.tl{background:var(--k-bg);border:1px solid var(--k-line);border-radius:8px;padding:8px 10px;min-width:0}
+.tl small{display:block;color:var(--k-mute);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
+.tl b{color:var(--k-green);font-size:15px;overflow-wrap:anywhere}
+.tl b.amber{color:var(--k-amber)}.tl b.red{color:var(--k-red)}.tl b.dim{color:var(--k-mute)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:10px;font-weight:700;z-index:40}
 </style>
 </head>
@@ -166,7 +245,9 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
     <nav class="tabs" role="tablist">
       <button class="tab" role="tab" data-tab="leads" aria-selected="true">Заявки <span class="badge" id="newCount" hidden></span></button>
       <button class="tab" role="tab" data-tab="dialogs" aria-selected="false">Диалоги <span class="badge" id="liveCount" hidden></span></button>
+      <button class="tab" role="tab" data-tab="prices" aria-selected="false">Прайс</button>
       <button class="tab" role="tab" data-tab="expenses" aria-selected="false">Расходы</button>
+      <button class="tab" role="tab" data-tab="server" aria-selected="false">Сервер</button>
       <button class="tab" role="tab" data-tab="settings" aria-selected="false">Система</button>
     </nav>
   </header>
@@ -185,6 +266,7 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
     <section id="dialogs" hidden>
       <div class="bar">
         <h2>Диалоги с консультантом</h2>
+        <button class="btn btn--sm" type="button" id="botSettings">Настройка ботов</button>
         <div class="seg" role="group" aria-label="Период">
           <button type="button" data-days="1" aria-pressed="true">Сегодня</button>
           <button type="button" data-days="7" aria-pressed="false">7 дней</button>
@@ -197,7 +279,7 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
           <div class="fchips" id="dchips" role="group" aria-label="Фильтр"></div>
           <div class="list" id="dlist"></div>
         </div>
-        <aside class="dl__side" id="dside"><div class="empty">Выберите разговор слева — здесь будет переписка. Можно взять разговор и ответить посетителю самому.</div></aside>
+        <aside class="dl__side" id="dside"><div class="empty">Выберите разговор слева — здесь будет переписка.</div></aside>
       </div>
     </section>
 
@@ -225,8 +307,20 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
       <p class="ex__d" style="margin-top:12px">Напоминания приходят в Telegram за 3 и за 1 день до оплаты, после 10:00. При автопродлении дата следующей оплаты переносится сама.</p>
     </section>
 
+    <section id="prices" hidden>
+      <div class="bar"><h2>Прайс</h2><span class="ex__d">Отсюда консультант на сайте берёт цены и описания услуг. Сохранили — он называет новые со следующего сообщения.</span></div>
+      <form id="priceForm" class="pf"></form>
+    </section>
+
+    <section id="server" hidden>
+      <div id="cockpit" class="ck"><div class="ck__msg">Загружаю приборы…</div></div>
+    </section>
+
     <section id="settings" hidden>
       <div class="bar"><h2>Система</h2></div>
+      <div class="box"><h3>Модель ИИ для консультанта</h3><div class="models" id="models"></div>
+        <p class="ex__d" style="margin:10px 0 0">Новая модель отвечает сразу — со следующего сообщения в любом разговоре. Итоги диалогов в портале пишет Claude Haiku 5.5: это копейки, поэтому её не переключаем.</p></div>
+      <div class="box"><h3>Расход на Claude</h3><div id="spend"><p class="ex__d">Загружаю…</p></div></div>
       <div class="box"><dl class="kv" id="sys"></dl></div>
       <button class="btn btn--ghost" type="button" id="logout">Выйти</button>
     </section>
@@ -239,7 +333,9 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
 <script>
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const money = (n, cur = 'USD') => n == null ? '—' : (cur === 'USD' ? '$' + Number(n).toLocaleString('en-US') : Number(n).toLocaleString('ru-RU') + ' ' + cur);
+const money = (n, cur = 'USD') => n == null ? '—' : cur === 'USD' ? '$' + Number(n).toLocaleString('en-US') : cur === 'EUR' ? '€' + Number(n).toLocaleString('en-US') : cur === 'RUB' ? Number(n).toLocaleString('ru-RU') + ' ₽' : Number(n).toLocaleString('ru-RU') + ' ' + cur;
+const usd = (n) => { const v = Number(n) || 0; return '$' + (v === 0 ? '0' : v < 1 ? v.toFixed(3) : v.toFixed(2)); };
+const STYLE_LABEL = { friendly: 'Дружелюбно', business: 'По-деловому', short: 'Коротко', detailed: 'Подробно' };
 const MONTHS = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 const fmtDay = (d) => { const [y, m, dd] = d.split('-').map(Number); return `${dd} ${MONTHS[m - 1]} ${y}`; };
 const fmtTime = (iso) => new Date(iso).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -282,12 +378,16 @@ $('#step2').onsubmit = async (e) => {
 $('#logout').onclick = async () => { await api('/logout', {}).catch(() => {}); location.hash = ''; showLogin(); };
 
 /* ---------- вкладки ---------- */
+const TABS = ['leads', 'dialogs', 'prices', 'expenses', 'server', 'settings'];
 function openTab(name) {
   for (const b of document.querySelectorAll('.tab')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
-  for (const id of ['leads', 'dialogs', 'expenses', 'settings']) $('#' + id).hidden = id !== name;
+  for (const id of TABS) $('#' + id).hidden = id !== name;
+  if (name !== 'server') stopServer();
   if (name === 'dialogs') loadDialogs().catch((e) => toast(e.message));
   if (name === 'expenses') loadExpenses();
   if (name === 'settings') renderSys();
+  if (name === 'prices') loadPrices().catch((e) => toast(e.message));
+  if (name === 'server') startServer();
 }
 for (const b of document.querySelectorAll('.tab')) b.onclick = () => { history.replaceState(null, '', '#' + b.dataset.tab); openTab(b.dataset.tab); };
 
@@ -299,7 +399,7 @@ function waitBadge(l) {
   return `<span class="wait ${m > 120 ? 'wait--hot' : ''}">ждёт ${ago(l.created_at)}</span>`;
 }
 function leadCard(l) {
-  const q = l.quote && l.quote.launch ? `<small>${money(l.quote.launch)} + ${money(l.quote.monthly)}/мес</small>` : '';
+  const q = l.quote && l.quote.launch ? `<small>${money(l.quote.launch, l.quote.currency)} + ${money(l.quote.monthly, l.quote.currency)}/мес</small>` : '';
   if (VIEW === 'list') {
     return `<button class="card" data-lead="${l.id}"><span class="st">${esc(statusLabel(l.status))}</span>
       <span><b>${esc(l.name)}</b> · ${esc(l.contact)}<br><small>${esc(l.industry || '')}${!l.industry && l.size ? esc(l.size) + ' сотр.' : ''} ${l.processes.map(esc).join(', ')}</small></span>
@@ -349,9 +449,10 @@ function mapBlocks(map) {
 function transcript(list) {
   if (!list || !list.length) return '<p class="ex__d">Переписки нет — заявка пришла с формы.</p>';
   const who = { client: 'Клиент', owner: 'Вы', bot: 'Консультант' };
-  return `<div class="msgs">${list.map((m) => `<div class="msg ${m.who === 'client' ? 'msg--client' : m.who === 'owner' ? 'msg--owner' : ''}">${esc(m.text)}<small>${who[m.who] || 'Консультант'} · ${fmtTime(m.at)}</small></div>`).join('')}</div>`;
+  return `<div class="msgs">${list.map((m) => m.who === 'event' ? `<div class="msg msg--event">${esc(m.text)} · ${fmtTime(m.at)}</div>`
+    : `<div class="msg ${m.who === 'client' ? 'msg--client' : m.who === 'owner' ? 'msg--owner' : ''}">${esc(m.text)}<small>${who[m.who] || 'Консультант'} · ${fmtTime(m.at)}</small></div>`).join('')}</div>`;
 }
-function openSheet(html) { $('#sheetIn').innerHTML = html; $('#sheet').hidden = false; $('#sheetIn').querySelector('[data-close]')?.focus(); }
+function openSheet(html) { const el = $('#sheetIn'); el.classList.remove('sheet__in--wide'); el.onclick = null; el.innerHTML = html; $('#sheet').hidden = false; el.scrollTop = 0; el.querySelector('[data-close]')?.focus(); }
 function closeSheet() { $('#sheet').hidden = true; if (/^#lead-/.test(location.hash)) history.replaceState(null, '', '#leads'); }
 $('#sheet').onclick = (e) => { if (e.target.id === 'sheet' || e.target.closest('[data-close]')) closeSheet(); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
@@ -363,7 +464,7 @@ async function openLead(id) {
   renderLead(lead);
 }
 function renderLead(l) {
-  const q = l.quote && l.quote.launch ? `${money(l.quote.launch)} запуск + ${money(l.quote.monthly)} в месяц${l.quote.bonusGame ? ' · игра в подарок' : ''}` : '—';
+  const q = l.quote && l.quote.launch ? `${money(l.quote.launch, l.quote.currency)} запуск + ${money(l.quote.monthly, l.quote.currency)} в месяц` : '';
   openSheet(`
     <div class="sheet__top"><h2 id="sheetTitle">№ ${l.id} · ${esc(l.name)}</h2><button class="btn btn--ghost btn--sm" data-close>Закрыть</button></div>
     <div class="box"><h3>Контакт</h3><dl class="kv">
@@ -411,7 +512,7 @@ function renderLead(l) {
 
 /* ---------- диалоги ---------- */
 const DLG = { days: 1, filter: 'all', sel: null, data: null };
-const FILTERS = [['all', 'Все'], ['live', 'Идут сейчас'], ['human', 'Ведёте вы'], ['lead', 'Заявка'], ['none', 'Без заявки'], ['abandoned', 'Брошены']];
+const FILTERS = [['all', 'Все'], ['live', 'Идут сейчас'], ['lead', 'Заявка'], ['none', 'Без заявки'], ['abandoned', 'Брошены']];
 const pct = (a, b) => (b ? Math.round(a / b * 100) + '%' : '—');
 async function loadDialogs() {
   DLG.data = await api('/dialogs?days=' + DLG.days);
@@ -440,6 +541,7 @@ function renderDialogs() {
   $('#dlist').innerHTML = list.length ? list.map((d) => `<button type="button" class="drow" data-dialog="${esc(d.id)}" aria-current="${d.id === DLG.sel}">
       <span class="ds ds--${d.status}">${d.status === 'live' ? '<span class="dot"></span>' : ''}${d.lead_id ? 'Заявка № ' + d.lead_id : esc(statuses[d.status])}</span>
       <span class="who"><b>${esc(d.title)}</b><span>${esc(d.summary || '…')}${d.outcome && !d.lead_id ? ' · ' + esc(d.outcome) : ''}</span></span>
+      ${d.style ? `<span class="chip">стиль: ${esc(STYLE_LABEL[d.style] || d.style)}</span>` : ''}
       <small>${fmtTime(d.updated_at)} · ${d.turns} сообщ.</small></button>`).join('')
     : `<div class="empty">${DLG.data.dialogs.length ? 'В этом фильтре пусто.' : 'Разговоров за этот период нет. Как только посетитель напишет консультанту, разговор появится здесь — даже если он не оставит контакт.'}</div>`;
 }
@@ -452,38 +554,18 @@ async function loadDialog(id, quiet) {
 }
 function renderDialog(d) {
   const side = $('#dside');
-  const keep = side.querySelector('#ownerText')?.value || '';
-  const human = d.status === 'human';
   side.innerHTML = `<div class="dpanel">
     <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
-      <div><b style="font-size:17px">${esc(d.title)}</b><br><small style="color:var(--mute)">${fmtTime(d.created_at)} · ${d.turns} сообщ.</small></div>
+      <div><b style="font-size:17px">${esc(d.title)}</b><br><small style="color:var(--mute)">${fmtTime(d.created_at)} · ${d.turns} сообщ.${d.style ? ' · стиль ответа: ' + esc(STYLE_LABEL[d.style] || d.style) : ''}</small></div>
       <span class="ds ds--${d.status}">${esc(DLG.data?.statuses?.[d.status] || d.status)}</span>
     </div>
     ${d.ai ? `<div class="hint">${esc(d.summary)}${d.outcome ? `<br><b>${d.lead_id ? 'Итог' : 'Причина'}:</b> ${esc(d.outcome)}` : ''}</div>` : ''}
     ${d.map && d.map.processes && Object.keys(d.map.processes).length ? mapBlocks(d.map) : ''}
     ${transcript(d.transcript)}
     ${d.lead_id ? `<button class="btn btn--sm" type="button" data-open-lead="${d.lead_id}">Открыть заявку № ${d.lead_id}</button>` : ''}
-    <form id="ownerForm" style="display:grid;gap:8px">
-      <label>${human ? 'Вы ведёте разговор — бот молчит' : 'Ответить самому (бот замолчит на 2 часа)'}<textarea id="ownerText" placeholder="Сообщение посетителю на сайте…" required></textarea></label>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn--sm" type="submit">${human ? 'Отправить' : 'Взять разговор и отправить'}</button>
-        ${human ? '<button class="btn btn--ghost btn--sm" type="button" id="releaseBtn">Вернуть боту</button>' : ''}
-      </div>
-    </form>
   </div>`;
-  if (keep) side.querySelector('#ownerText').value = keep;
   const msgs = side.querySelector('.msgs'); if (msgs) msgs.scrollTop = msgs.scrollHeight;
   side.querySelector('[data-open-lead]')?.addEventListener('click', (e) => { openTab('leads'); openLead(Number(e.target.dataset.openLead)); });
-  side.querySelector('#ownerForm').onsubmit = async (e) => {
-    e.preventDefault();
-    const t = side.querySelector('#ownerText');
-    try { const r = await api(`/dialogs/${d.id}/say`, { text: t.value }); t.value = ''; renderDialog(r.dialog); toast('Отправлено посетителю'); loadDialogs().catch(() => {}); }
-    catch (err) { toast(err.message); }
-  };
-  side.querySelector('#releaseBtn')?.addEventListener('click', async () => {
-    try { const r = await api(`/dialogs/${d.id}/release`, {}); renderDialog(r.dialog); toast('Разговор снова ведёт бот'); loadDialogs().catch(() => {}); }
-    catch (err) { toast(err.message); }
-  });
 }
 $('#dchips').onclick = (e) => { const b = e.target.closest('[data-filter]'); if (!b) return; DLG.filter = b.dataset.filter; renderDialogs(); };
 $('#dlist').onclick = (e) => { const r = e.target.closest('[data-dialog]'); if (r) loadDialog(r.dataset.dialog).catch((err) => toast(err.message)); };
@@ -550,11 +632,209 @@ $('#expForm').onsubmit = async (e) => {
   catch (err) { toast(err.message); }
 };
 
-/* ---------- система ---------- */
+/* ---------- система: модель и расход ---------- */
 function renderSys() {
   $('#sys').innerHTML = `<dt>Владелец</dt><dd>${esc(ME.owner)}</dd>
     <dt>Telegram-бот</dt><dd>${ME.botLinked ? 'привязан, заявки и напоминания приходят' : 'не привязан'}</dd>
-    <dt>ИИ-консультант</dt><dd>${ME.ai ? 'включён · ' + esc(ME.model) : 'нет ключа ANTHROPIC_API_KEY — на сайте работает простой сценарий с формой'}</dd>`;
+    <dt>ИИ-консультант</dt><dd>${ME.ai ? 'включён · ' + esc(ME.modelName || ME.model) : 'нет ключа ANTHROPIC_API_KEY — на сайте работает простой сценарий с формой'}</dd>`;
+  loadAi().catch((e) => toast(e.message));
+}
+async function loadAi() {
+  const d = await api('/ai');
+  $('#models').innerHTML = Object.entries(d.models).map(([id, m]) => `<button type="button" class="model" data-model="${esc(id)}" aria-pressed="${id === d.model}">
+    <b>${esc(m.name)}</b><span>${esc(m.note)}</span>
+    <small>$${m.price.input} вход · $${m.price.output} ответ за 1 млн токенов</small></button>`).join('');
+  const u = d.usage;
+  const max = Math.max(...u.days.map((x) => x.cost), 0.0001);
+  const PURPOSE = { consultant: 'консультант на сайте', summary: 'итоги диалогов' };
+  $('#spend').innerHTML = `<div class="sp">
+      <div><small>Сегодня</small><b>${usd(u.today.cost)}</b><i>${u.today.calls} запросов${u.today.errors ? ' · ошибок ' + u.today.errors : ''}</i></div>
+      <div><small>7 дней</small><b>${usd(u.week.cost)}</b><i>${u.week.calls} запросов</i></div>
+      <div><small>Этот месяц</small><b>${usd(u.month.cost)}</b><i>${u.month.calls} запросов</i></div>
+      <div><small>Всего</small><b>${usd(u.total.cost)}</b><i>с начала учёта</i></div>
+      <div><small>За разговор</small><b>${u.perChat == null ? '—' : usd(u.perChat)}</b><i>в среднем в этом месяце</i></div>
+    </div>
+    <small class="ex__d">По дням, последние 30 дней</small>
+    <div class="bars" role="img" aria-label="Расход по дням">${u.days.map((x) => `<span style="height:${Math.max(2, Math.round(x.cost / max * 100))}%" title="${x.day}: ${usd(x.cost)}"></span>`).join('')}</div>
+    ${u.byModel.length ? `<table class="tbl" style="margin-top:10px"><thead><tr><th>Модель</th><th>На что</th><th class="n">Запросов</th><th class="n">Токены вход / ответ</th><th class="n">Расход</th></tr></thead><tbody>
+      ${u.byModel.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(PURPOSE[r.purpose] || r.purpose)}</td><td class="n">${r.calls}</td><td class="n">${Number(r.input).toLocaleString('ru-RU')} / ${Number(r.output).toLocaleString('ru-RU')}</td><td class="n">${usd(r.cost)}</td></tr>`).join('')}
+    </tbody></table><p class="ex__d" style="margin:6px 0 0">Таблица — за этот месяц.</p>` : '<p class="ex__d">В этом месяце запросов к Claude ещё не было.</p>'}
+    <p class="ex__d" style="margin:8px 0 0">Считаем по токенам из ответов API и ценам Anthropic в долларах. Точный счёт — в консоли Anthropic, раздел Billing.</p>`;
+}
+$('#models').onclick = async (e) => {
+  const b = e.target.closest('[data-model]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
+  try { const r = await api('/ai/model', { model: b.dataset.model }); ME.model = r.model; ME.modelName = b.querySelector('b').textContent; renderSys(); toast('Теперь отвечает ' + ME.modelName); }
+  catch (err) { toast(err.message); }
+};
+
+/* ---------- прайс ---------- */
+let PRICES = null;
+async function loadPrices() { renderPrices(await api('/prices')); }
+function renderPrices(d) {
+  PRICES = d.prices;
+  const p = d.prices;
+  $('#priceForm').innerHTML = `<div class="pf__top">
+      <label>Валюта<select name="currency">${d.currencies.map((c) => `<option${c === p.currency ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
+      <label class="pf__chk"><input type="checkbox" name="show"${p.show ? ' checked' : ''}> Консультант называет цены клиентам</label>
+      <label class="grow">Что входит в подписку<input name="note" value="${esc(p.note)}"></label>
+    </div>
+    <p class="ex__d" style="margin:0">${p.show ? 'Бот называет цены из таблицы и сумму набора, которую считает сервер.' : 'Цены выключены: бот не называет их даже примерно и зовёт на консультацию. В заявке сумма всё равно считается — для вас.'}</p>
+    <div class="pf__grid">${Object.entries(p.items).map(([k, it]) => `<div class="pp" data-key="${k}">
+      <h3>${esc(it.ru)}</h3>
+      <label>Запуск, разово<input name="launch" type="number" min="0" step="1" value="${it.launch}" required></label>
+      <label>Подписка в месяц<input name="monthly" type="number" min="0" step="1" value="${it.monthly}" required></label>
+      <label class="full">Что делает ИИ<textarea name="does">${esc(it.does)}</textarea></label>
+      <label class="full">Кто нужен из людей<input name="people" value="${esc(it.people)}"></label>
+    </div>`).join('')}</div>
+    <div class="pf__save"><button class="btn" type="submit">Сохранить прайс</button><span class="ex__d">Начнёт действовать со следующего сообщения консультанта.</span></div>`;
+}
+$('#priceForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const items = {};
+  for (const card of f.querySelectorAll('.pp')) {
+    const v = (n) => card.querySelector(`[name="${n}"]`).value;
+    items[card.dataset.key] = { launch: v('launch'), monthly: v('monthly'), does: v('does'), people: v('people') };
+  }
+  try { renderPrices(await api('/prices', { currency: f.elements.currency.value, show: f.elements.show.checked, note: f.elements.note.value, items })); toast('Прайс сохранён'); }
+  catch (err) { toast(err.message); }
+};
+$('#priceForm').onchange = (e) => { if (e.target.name === 'show') e.target.form.requestSubmit(); };
+
+/* ---------- настройка ботов ---------- */
+$('#botSettings').onclick = () => openBotSettings().catch((e) => toast(e.message));
+async function openBotSettings() { renderBotSettings(await api('/bot')); }
+function renderBotSettings(d) {
+  openSheet(`<div class="sheet__top"><h2 id="sheetTitle">Настройка ботов</h2><button class="btn btn--ghost btn--sm" type="button" data-close>Закрыть</button></div>
+    <div class="box"><h3>Консультант на сайте</h3>
+      <dl class="kv"><dt>Модель</dt><dd>${esc(d.modelName || d.model)} · <a href="#settings" data-go="settings">сменить в «Системе»</a></dd>
+      <dt>Цены</dt><dd>${d.showPrices ? 'называет' : 'не называет, зовёт на консультацию'} · <a href="#prices" data-go="prices">прайс</a></dd></dl>
+      <p class="ex__d" style="margin:8px 0 0">Правила разговора и защита — подтверждение перед заявкой, без MAX, без обещаний скидок — заданы в коде и здесь не меняются.</p></div>
+    <div class="box"><h3>Стили ответа · выбирает посетитель на сайте</h3>
+      <div class="stl">${Object.values(d.styles).map((st) => `<div><b>${esc(st.label)}</b>${esc(st.rule)}</div>`).join('')}</div>
+      <p class="ex__d" style="margin:8px 0 0">Какой стиль выбрал или сменил посетитель, видно в переписке и в списке диалогов.</p></div>
+    <form class="box kb" id="kbForm"><h3>База знаний</h3>
+      ${d.knowledge.map((k) => `<div class="kb__s"><div class="kb__h"><b>${esc(k.title)}</b>${k.changed ? '<span class="chip">изменено</span><button class="btn btn--ghost btn--sm" type="button" data-reset="' + k.id + '">Вернуть как было</button>' : ''}</div>
+        <textarea name="${k.id}" rows="${Math.min(16, Math.max(4, k.text.split('\n').length + 2))}"${k.id === 'custom' ? ' placeholder="Например: всегда упоминай, что первый месяц подписки — в подарок. Или: не используй слово «дёшево»."' : ''}>${esc(k.text)}</textarea></div>`).join('')}
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" type="submit">Сохранить базу знаний</button><span class="ex__d">Консультант использует её со следующего сообщения.</span></div>
+    </form>
+    <div class="box"><h3>История изменений</h3>${d.history.length ? `<div class="hist">${d.history.map((h) => `<div><span>${fmtTime(h.at)} · ${esc(h.changed.join(', '))}</span><button class="btn btn--ghost btn--sm" type="button" data-rollback="${h.i}">Вернуть как было до этого</button></div>`).join('')}</div>` : '<p class="ex__d">Изменений пока не было.</p>'}</div>
+    <details class="box"><summary><b>Инструкция целиком — что получает модель</b></summary><pre class="sysprompt">${esc(d.system)}</pre></details>`);
+  const sheet = $('#sheetIn');
+  sheet.classList.add('sheet__in--wide');
+  sheet.querySelector('#kbForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const sections = {};
+    for (const t of e.target.querySelectorAll('textarea')) sections[t.name] = t.value;
+    try { renderBotSettings(await api('/bot/knowledge', { sections })); toast('База знаний сохранена'); } catch (err) { toast(err.message); }
+  };
+  sheet.onclick = async (e) => {
+    const go = e.target.closest('[data-go]');
+    if (go) { e.preventDefault(); closeSheet(); history.replaceState(null, '', '#' + go.dataset.go); openTab(go.dataset.go); return; }
+    const r = e.target.closest('[data-reset],[data-rollback]');
+    if (!r) return;
+    try {
+      if (r.dataset.reset) renderBotSettings(await api('/bot/reset', { id: r.dataset.reset }));
+      else if (confirm('Вернуть базу знаний к версии до этого изменения?')) renderBotSettings(await api('/bot/rollback', { i: Number(r.dataset.rollback) }));
+      toast('Готово');
+    } catch (err) { toast(err.message); }
+  };
+}
+
+/* ---------- сервер: приборная панель ---------- */
+let SRV = null;
+function startServer() { stopServer(); loadServer(); SRV = setInterval(() => { if (!document.hidden) loadServer(); }, 5000); }
+function stopServer() { clearInterval(SRV); SRV = null; }
+async function loadServer() {
+  try { renderServer(await api('/server')); }
+  catch (err) { $('#cockpit').innerHTML = `<div class="ck__msg ck__msg--warning">${esc(err.message)}</div>`; }
+}
+const GB = 1024 ** 3, MB = 1024 ** 2;
+const bytes = (n) => (n >= GB ? (n / GB).toFixed(1).replace('.', ',') + ' ГБ' : Math.round(n / MB) + ' МБ');
+const dur = (sec) => { const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60); return d ? `${d} д ${h} ч` : h ? `${h} ч ${m} мин` : `${m} мин`; };
+const num = (v, d = 1) => (v == null ? '—' : Number(v).toFixed(d).replace('.', ','));
+const ZG = '#2BD46B', ZA = '#F2B544', ZR = '#FF4D3D';
+// Стрелочный прибор: дуга 240°, зоны цвета, деления, стрелка и окошко со значением
+function gauge({ frac, text, label, sub, zones, extra = '' }) {
+  const cx = 100, cy = 98, R = 78;
+  const f = Math.max(0, Math.min(1, Number(frac) || 0));
+  const pt = (fr, r) => { const a = (150 + 240 * fr) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+  const arc = (f1, f2, r) => { const [x1, y1] = pt(f1, r), [x2, y2] = pt(f2, r); return `M${x1.toFixed(1)} ${y1.toFixed(1)}A${r} ${r} 0 ${(f2 - f1) * 240 > 180 ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`; };
+  const zone = zones.find(([a, b]) => f >= a && f <= b) || zones[0];
+  let ticks = '';
+  for (let i = 0; i <= 10; i++) { const [x1, y1] = pt(i / 10, R - 17), [x2, y2] = pt(i / 10, R - (i % 5 ? 11 : 7)); ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${i % 5 ? '#55606C' : '#C9D4DE'}" stroke-width="${i % 5 ? 1.5 : 2.5}"/>`; }
+  const [nx, ny] = pt(f, R - 22);
+  return `<div class="g"><svg class="gs" viewBox="0 0 200 150" role="img" aria-label="${esc(label)}: ${esc(text)}">
+    <path d="${arc(0, 1, R)}" fill="none" stroke="#18202A" stroke-width="12" stroke-linecap="round"/>
+    ${zones.map(([a, b, c]) => `<path d="${arc(a, b, R)}" fill="none" stroke="${c}" stroke-width="5"/>`).join('')}
+    ${f > 0.004 ? `<path d="${arc(0, f, R - 12)}" fill="none" stroke="${zone[2]}" stroke-opacity=".28" stroke-width="10"/>` : ''}
+    ${ticks}
+    <line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#F4F8FB" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="${cx}" cy="${cy}" r="7" fill="#0A0D12" stroke="#F4F8FB" stroke-width="2.5"/>
+    <rect x="${cx - 40}" y="${cy + 14}" width="80" height="27" rx="5" fill="#0A0D12" stroke="#2A3542"/>
+    <text x="${cx}" y="${cy + 33}" text-anchor="middle" fill="${zone[2] === ZG ? '#3CF07F' : zone[2]}" font-size="16" font-weight="800" font-family="ui-monospace,Menlo,Consolas,monospace">${esc(text)}</text>
+  </svg><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${extra}</div>`;
+}
+function spark(list, max = 100, title = '1 ч') {
+  const v = list.slice(-360);
+  if (v.length < 2) return '';
+  const w = 150, h = 22, top = Math.max(max, ...v);
+  const pts = v.map((x, i) => `${(i / (v.length - 1) * w).toFixed(1)},${(h - 2 - x / top * (h - 4)).toFixed(1)}`).join(' ');
+  return `<span class="spark"><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="#46C8F0" stroke-width="1.3"/></svg>${title}</span>`;
+}
+const tile = (label, value, cls = '') => `<div class="tl"><small>${esc(label)}</small><b class="${cls}">${esc(value)}</b></div>`;
+function renderServer(d) {
+  const h = d.host, e = d.engine, ai = d.ai, l = d.link;
+  const lamp = (x) => `<div class="lamp lamp--${x.level}" title="${esc(x.detail || '')}">${esc(x.label)}</div>`;
+  const masterW = { label: 'MASTER WARNING', level: d.master.warning ? 'warning' : 'off', detail: 'горит, если есть красная лампа' };
+  const masterC = { label: 'MASTER CAUTION', level: d.master.caution ? 'caution' : 'off', detail: 'горит, если есть жёлтая лампа' };
+  const msgCls = d.master.warning ? 'ck__msg--warning' : d.master.caution ? 'ck__msg--caution' : '';
+  const loadMax = h.cores * 2;
+  const diskTxt = h.disk ? `свободно ${bytes(h.disk.free)} из ${bytes(h.disk.total)}` : 'нет данных';
+  const ver = e.version ? `${e.version.hash} · ${new Date(e.version.date).toLocaleString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}` : '—';
+  const respCls = e.resp.avg == null ? 'dim' : e.resp.avg > 1500 ? 'red' : e.resp.avg > 600 ? 'amber' : '';
+  const modelName = (ME.models || {})[ai.model] || ai.model;
+  $('#cockpit').innerHTML = `
+    <div class="ck__top"><span>Данные на <b>${new Date(d.at).toLocaleTimeString('ru-RU')}</b> · обновляются каждые 5 секунд</span><span>Красная лампа — сообщение вам в Telegram, не чаще раза в час</span></div>
+    <div class="ann">${[masterW, masterC, ...d.lamps].map(lamp).join('')}</div>
+    <div class="ck__msg ${msgCls}">${esc(d.message)}</div>
+    <div class="ck__sec"><div class="ck__h"><b>СЕРВЕР (VPS)</b><span>${esc(h.name)} · работает ${dur(h.uptime)}</span></div>
+      <div class="gauges">
+        ${gauge({ frac: h.cpu / 100, text: num(h.cpu, 0) + '%', label: 'ПРОЦЕССОР', sub: `${h.cores} ядра`, zones: [[0, .75, ZG], [.75, .9, ZA], [.9, 1, ZR]], extra: spark(d.hist.cpu) })}
+        ${gauge({ frac: h.mem.pct / 100, text: num(h.mem.pct, 0) + '%', label: 'ПАМЯТЬ', sub: `${bytes(h.mem.used)} / ${bytes(h.mem.total)}`, zones: [[0, .85, ZG], [.85, .93, ZA], [.93, 1, ZR]], extra: spark(d.hist.mem) })}
+        ${gauge({ frac: h.load[0] / loadMax, text: num(h.load[0], 2), label: 'НАГРУЗКА', sub: `5 мин ${num(h.load[1], 2)} · 15 мин ${num(h.load[2], 2)} · ${num(h.load[0] / h.cores, 2)} на ядро`, zones: [[0, .6, ZG], [.6, .99, ZA], [.99, 1, ZR]] })}
+        ${gauge({ frac: (h.disk ? h.disk.pct : 0) / 100, text: h.disk ? num(h.disk.pct, 0) + '%' : '—', label: 'ДИСК', sub: diskTxt, zones: [[0, .8, ZG], [.8, .9, ZA], [.9, 1, ZR]] })}
+      </div></div>
+    <div class="ck__sec"><div class="ck__h"><b>ДВИГАТЕЛЬ · КОНСУЛЬТАНТ</b><span>приложение Market Game на Node.js</span></div>
+      <div class="ck__eng">
+        <div class="gauges">
+          ${gauge({ frac: e.cpu / 100, text: num(e.cpu, 1) + '%', label: 'ПРОЦЕССОР ДВИГАТЕЛЯ', sub: 'доля от всего сервера', zones: [[0, .5, ZG], [.5, .8, ZA], [.8, 1, ZR]], extra: spark(d.hist.proc, 5) })}
+          ${gauge({ frac: e.rss / GB, text: bytes(e.rss), label: 'ПАМЯТЬ ДВИГАТЕЛЯ', sub: `из них JS ${bytes(e.heap)}`, zones: [[0, .5, ZG], [.5, .8, ZA], [.8, 1, ZR]] })}
+        </div>
+        <div class="tiles">
+          ${tile('Версия', ver)}${tile('Работает', dur(e.uptime))}
+          ${tile('Запросов в минуту', num(e.rpm, 1))}${tile('Отклик (5 мин)', e.resp.avg == null ? 'нет запросов' : `${e.resp.avg} мс · макс ${e.resp.max}`, respCls)}
+          ${tile('Ошибки 5xx (5 мин)', String(e.err5xx), e.err5xx >= 5 ? 'red' : e.err5xx ? 'amber' : '')}${tile('Задержка цикла', num(e.lag, 1) + ' мс', e.lag > 200 ? 'amber' : '')}
+          ${tile('База данных', bytes(e.db))}${tile('Node.js', e.node)}
+        </div>
+      </div></div>
+    <div class="ck__sec"><div class="ck__h"><b>ИИ · CLAUDE</b><span>${ai.enabled ? 'ключ есть' : 'нет ключа — на сайте простой сценарий с формой'}</span></div>
+      <div class="ck__eng">
+        <div class="gauges">
+          ${gauge({ frac: ai.limit ? ai.chats / ai.limit : 0, text: `${ai.chats} / ${ai.limit}`, label: 'РАЗГОВОРОВ СЕГОДНЯ', sub: 'дневной лимит защищает от счёта', zones: [[0, .8, ZG], [.8, .99, ZA], [.99, 1, ZR]] })}
+          ${gauge({ frac: ai.recent.ms ? ai.recent.ms / 20000 : 0, text: ai.recent.ms ? num(ai.recent.ms / 1000, 1) + ' с' : '—', label: 'ОТВЕТ CLAUDE', sub: 'в среднем за 15 минут', zones: [[0, .5, ZG], [.5, .8, ZA], [.8, 1, ZR]] })}
+        </div>
+        <div class="tiles">
+          ${tile('Модель', modelName)}${tile('Запросов сегодня', String(ai.today.calls))}
+          ${tile('Ошибок сегодня', String(ai.today.errors), ai.today.errors ? 'amber' : '')}${tile('Расход сегодня', usd(ai.today.cost))}
+          ${tile('Ошибок за 15 мин', `${ai.recent.errors} из ${ai.recent.calls}`, ai.recent.errors ? 'amber' : '')}${tile('Ключ API', ai.enabled ? 'есть' : 'нет', ai.enabled ? '' : 'amber')}
+        </div>
+      </div></div>
+    <div class="ck__sec"><div class="ck__h"><b>СВЯЗЬ</b><span>уведомления и HTTPS</span></div>
+      <div class="tiles">
+        ${tile('Telegram-бот', !l.tg.enabled ? 'нет токена' : l.tg.error ? 'ошибка: ' + l.tg.error : l.tg.linked ? (l.tg.polling ? 'на связи' : 'привязан') : 'не привязан', !l.tg.enabled || l.tg.error ? 'red' : l.tg.linked ? '' : 'amber')}
+        ${tile('HTTPS-сертификат', l.certDays == null ? 'проверяется' : `ещё ${l.certDays} дн.`, l.certDays == null ? 'dim' : l.certDays < 7 ? 'red' : l.certDays < 20 ? 'amber' : '')}
+      </div></div>`;
 }
 
 /* ---------- старт ---------- */
@@ -579,7 +859,7 @@ function route() {
   if (m) { openTab('leads'); openLead(Number(m[1])); return; }
   const d = h.match(/^dialog-([\w-]{8,40})$/);
   if (d) { DLG.sel = d[1]; openTab('dialogs'); return; }
-  openTab(['dialogs', 'expenses', 'settings'].includes(h) ? h : 'leads');
+  openTab(TABS.includes(h) ? h : 'leads');
 }
 window.addEventListener('hashchange', () => { if (ME) route(); });
 start();

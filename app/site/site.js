@@ -9,6 +9,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
    он задаёт вопросы, рисует схему бизнеса и сам отправляет заявку после
    «да». Если ИИ недоступен — короткий сценарий с формой (/api/lead). */
 const usd=(n)=>'$'+n.toLocaleString('en-US');
+const money=(n)=>{const c=(cfg&&cfg.prices&&cfg.prices.currency)||'USD';return c==='RUB'?n.toLocaleString('ru-RU')+' ₽':(c==='EUR'?'€':'$')+n.toLocaleString('en-US');};
 const PROC=[{k:'Продажи',key:'sales',price:600,sub:90},{k:'Маркетинг',key:'marketing',price:900,sub:150},{k:'Производство',key:'ops',price:1200,sub:120},{k:'Финансы',key:'finance',price:1500,sub:180},{k:'Логистика',key:'logistics',price:900,sub:90},{k:'Персонал',key:'hr',price:600,sub:60}];
 const NAME=Object.fromEntries(PROC.map((p)=>[p.key,p.k]));
 const KEYOF=Object.fromEntries(PROC.map((p)=>[p.k,p.key]));
@@ -32,6 +33,9 @@ const B={industry:'',size:'',procs:[],pains:[],st:null,done:false,name:'',via:''
 const log=$('#log'),bchips=$('#bchips'),bot=$('#bot'),launch=$('#launch');
 let bstep='',started=false,sel=[],opener=null,q=Promise.resolve();
 let mode='',chatId=null,aiBusy=false,ctx='',leadSent=false;
+/* стиль ответа выбирает посетитель; null — ещё не выбирал (консультант отвечает дружелюбно) */
+let STYLE=null;
+const STYLES={friendly:'Дружелюбно',business:'По-деловому',short:'Коротко',detailed:'Подробно'};
 const utm={};
 /* Учёт для портала: случайный номер браузера, без IP и куки */
 let vid='';
@@ -86,7 +90,7 @@ async function aiSend(text){
   const t=typing();
   try{
     const res=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({chatId,text,page:location.pathname,utm,context:ctx})});
+      body:JSON.stringify({chatId,text,page:location.pathname,utm,context:ctx,style:STYLE})});
     const data=await res.json().catch(()=>({}));
     t.remove();
     if(res.status===429&&data.error==='chat_too_long'){addMsg('bot',esc(data.message));mode='script';contactForm();return;}
@@ -129,7 +133,7 @@ function result(){
   B.done=true;B.st=null;drawMap();
   const r=rec();
   bsay(`Схема готова. Красные зоны: ${B.pains.length?B.pains.join(', '):'нет'}.`);
-  bsay(`Начать стоит с процесса «${r.first.k}»: ${PITCH[r.first.k]}.`+(r.rest.length?` Дальше — ${r.rest.join(', ')}.`:'')+`\nОриентир: ${usd(r.first.price)} за запуск и ${usd(r.first.sub)} в месяц. Точную цену назовём после аудита.`);
+  bsay(`Начать стоит с процесса «${r.first.k}»: ${PITCH[r.first.k]}.`+(r.rest.length?` Дальше — ${r.rest.join(', ')}.`:'')+(cfg&&cfg.prices===null?'\nСтоимость посчитает менеджер на консультации.':`\nОриентир: ${money(r.first.price)} за запуск и ${money(r.first.sub)} в месяц. Точную цену назовём после аудита.`));
   bsay('План: разговор на 30 минут, бесплатно → аудит → макет → запуск первого процесса.\nОставите контакт? Пришлю схему и план.').then(()=>{bstep='result';setChips([ORDER,'Задать вопрос']);});
 }
 /* ---------- заявка на консультацию: имя, контакт и число сотрудников, затем подтверждение ---------- */
@@ -223,9 +227,29 @@ $('#send').addEventListener('submit',(e)=>{
   bsay('Подробно на этот вопрос ответит команда. Соберём схему или оставите контакт?').then(()=>{bchips.innerHTML=keep||'';if(!keep)setChips([ORDER,'Соберём схему']);bstep=bstep||'faq';});
 });
 let cfg=null;
+function drawStyles(){
+  const box=$('#bstyle');if(!box)return;
+  const names=(cfg&&cfg.styles)||STYLES;
+  box.innerHTML='<span>Как отвечать:</span>'+Object.entries(names).map(([k,v])=>`<button type="button" data-style="${k}" aria-pressed="${(STYLE||'friendly')===k}">${esc(v)}</button>`).join('');
+  box.hidden=mode!=='ai';
+}
+function pickStyle(k){
+  const names=(cfg&&cfg.styles)||STYLES;
+  if(!names[k]||(STYLE||'friendly')===k&&STYLE)return;
+  STYLE=k;drawStyles();
+  addMsg('note','Стиль ответа: '+esc(names[k]));
+  if(chatId)fetch('/api/style',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chatId,style:k})}).catch(()=>{});
+}
 async function loadConfig(){
   if(cfg)return cfg;
   try{const r=await fetch('/api/config');cfg=r.ok?await r.json():{ai:false};}catch{cfg={ai:false};}
+  if(cfg.prices&&cfg.prices.items){
+    for(const p of PROC){const it=cfg.prices.items[p.key];if(it){p.price=it.launch;p.sub=it.monthly;}}
+    const s0=PROC[0];
+    FAQ['Сколько стоит?']=`Платите за каждый процесс: запуск разово и подписку в месяц. ${s0.k} — от ${money(s0.price)} за запуск и ${money(s0.sub)} в месяц. Точную цену назовёт менеджер после аудита.`;
+  }else if('prices' in cfg){
+    FAQ['Сколько стоит?']='Стоимость зависит от процессов и размера бизнеса — её посчитает менеджер на консультации. Закажите консультацию, это бесплатно.';
+  }
   return cfg;
 }
 const CTX_NAME={map:'схема бизнеса',sales:'ИИ-менеджер по продажам',marketing:'контент-завод',prices:'цены',game:'игра'};
@@ -240,7 +264,7 @@ async function openBot(how){
   const sub=document.querySelector('.bot__head span');
   if(sub)sub.textContent=c.ai?'ИИ · отвечает сразу':'отвечает сразу';
   if(c.ai){
-    mode='ai';
+    mode='ai';drawStyles();
     bsay('Здравствуйте! Я консультант Market Game, я — ИИ.\nРасскажите, чем занимается ваш бизнес и сколько в нём людей — соберу схему и покажу, что можно отдать ИИ уже сейчас. Или сразу закажите консультацию с менеджером.').then(()=>setChips([ORDER,'Прокат','Автосервис','Сколько стоит?']));
   }else{
     mode='script';
@@ -250,6 +274,7 @@ async function openBot(how){
 }
 function closeBot(){bot.hidden=true;launch.hidden=gameSeen;document.body.style.overflow='';if(opener&&opener.focus)opener.focus();}
 document.addEventListener('click',(e)=>{
+  const st=e.target.closest('[data-style]');if(st){pickStyle(st.dataset.style);return;}
   if(e.target.closest('[data-order]')){if(bot.hidden)openBot('order');me(ORDER);orderForm();return;}
   const o=e.target.closest('[data-bot]');if(o){openBot(o.getAttribute('data-bot'));return;}
   if(e.target.closest('[data-close]'))closeBot();

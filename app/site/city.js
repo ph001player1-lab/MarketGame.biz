@@ -3,12 +3,13 @@
 {
 // ---------------------------------------------------------------- data
 const PROC = [
-  {n:'Маркетинг', c:'#FF6B4A', b:['2 канала','35 заявок в месяц'], a:['26 каналов','350 заявок в месяц'], add:'+2,0 млн · маркетинг'},
-  {n:'Продажи', c:'#4D6BFF', b:['ответ за 3 часа','конверсия 8%'], a:['ответ за 10 секунд','конверсия 22%'], add:'+2,8 млн · продажи'},
-  {n:'Финансы', c:'#E3A93F', b:['отчёт за 5 дней','касса — раз в месяц'], a:['отчёт за 1 минуту','касса — каждый день'], add:'+2,5 млн · финансы'},
-  {n:'Персонал', c:'#8FA2FF', b:['обучение 3 недели','текучка 40%'], a:['обучение 1 день','текучка 12%'], add:'+2,5 млн · персонал'},
-  {n:'Производство', c:'#5B5F6E', b:['40 заказов в месяц','срывы сроков 30%'], a:['120 заказов в месяц','срывы сроков 2%'], add:'+2,7 млн · производство'},
-  {n:'Логистика', c:'#2FB39A', b:['доставка 3 дня','потери 7%'], a:['доставка 24 часа','потери 0,5%'], add:'+2,5 млн · логистика'}];
+  // b: how it is now; a: after the upgrade, «was → now» rows ([label, was, now]) or a plain line
+  {n:'Маркетинг', c:'#FF6B4A', b:['2 канала','35 заявок в месяц'], a:[['Каналов','2','26'],['Заявок в месяц','35','350']], add:'+2,0 млн · маркетинг'},
+  {n:'Продажи', c:'#4D6BFF', b:['ответ за 3 часа','конверсия 8%'], a:[['Ответ','3 часа','10 секунд'],['Конверсия','8%','22%']], add:'+2,8 млн · продажи'},
+  {n:'Финансы', c:'#E3A93F', b:['расхождения в кассе','кассовые разрывы'], a:[['Расхождения','есть','нет'],['Кассовые разрывы','есть','нет'],'Есть прибыль и резервный фонд'], add:'+2,5 млн · финансы'},
+  {n:'Персонал', c:'#8FA2FF', b:['обучение 3 недели','текучка 40%'], a:[['Обучение','3 недели','1 день'],'Текучки нет, есть кадровый резерв'], add:'+2,5 млн · персонал'},
+  {n:'Производство', c:'#5B5F6E', b:['40 заказов в месяц','срывы сроков 30%'], a:[['Заказов в месяц','40','120'],['Срывы сроков','30%','2%']], add:'+2,7 млн · производство'},
+  {n:'Логистика', c:'#2FB39A', b:['доставка 3 дня','потери 7%'], a:[['Доставка','3 дня','24 часа'],['Потери','7%','0,5%']], add:'+2,5 млн · логистика'}];
 const PROFIT = [['5,0','×1,0'],['7,0','×1,4'],['9,8','×2,0'],['12,3','×2,5'],['14,8','×3,0'],['17,5','×3,5'],['20,0','×4,0']];
 const VALS = [5,7,9.8,12.3,14.8,17.5,20];
 const ARR0 = 44.1;   // the engineer reaches marketing; the owner's evening scene comes first
@@ -17,13 +18,16 @@ const ARR = [0, 5.3, 10.6, 20.7, 26.0, 31.3].map(a => +(a + ARR0).toFixed(2));
 const POP = ARR.map(a => a + 1.3);
 
 const $ = s => document.querySelector(s);
-$('#c3-cards').innerHTML = PROC.map((p, i) => `<div class="c3-card"><div class="c3-t"><i style="background:${p.c}"></i>${p.n}</div><div class="c3-m" id="c3-m${i}"><b>${p.b[0]}</b><span>${p.b[1]}</span><div class="c3-a" style="background:${i === 3 ? '#6F84F0' : p.c}"><b>▲ ${p.a[0]}</b><span>${p.a[1]}</span></div></div></div>`).join('');
+const row = r => typeof r === 'string' ? `<p>${r}</p>` : `<p>${r[0]}: <i><s>${r[1]}</s> → <b>${r[2]}</b></i></p>`;
+$('#c3-cards').innerHTML = PROC.map((p, i) => `<div class="c3-card"><div class="c3-t"><i style="background:${p.c}"></i>${p.n}</div><div class="c3-m" id="c3-m${i}"><div class="c3-bf"><b>${p.b[0]}</b><span>${p.b[1]}</span></div><div class="c3-a" style="background:${i === 3 ? '#6F84F0' : i === 2 ? '#D49A2E' : p.c}">${p.a.map(row).join('')}</div></div></div>`).join('');
 $('#c3-bars').innerHTML = VALS.map((v, i) => `<i style="height:${Math.round(8 + v * 2.3)}px;${i ? `background:${PROC[i - 1].c};transform:scaleY(0)` : ''}"></i>`).join('');
 let shownStep = -1;
 function setStep(k) {
-  if (k === shownStep) return; shownStep = k;
+  if (k === shownStep) return;
+  const grew = k > shownStep && shownStep >= 0; shownStep = k;
+  if (grew) { const pf = $('#c3-pf'); pf.classList.remove('gain'); void pf.offsetWidth; pf.classList.add('gain'); }
   $('#c3-pv').textContent = PROFIT[k][0] + ' млн ₽'; $('#c3-pm').textContent = PROFIT[k][1];
-  $('#c3-pm').className = 'c3-chip' + (k ? ' up' : ''); $('#c3-pw').textContent = k ? PROC[k - 1].add : 'до автоматизации';
+  $('#c3-pm').className = 'c3-chip' + (k ? ' up' : ''); $('#c3-pw').textContent = k === PROC.length ? `было ${PROFIT[0][0]} млн → стало ${PROFIT[k][0]} млн ₽` : k ? PROC[k - 1].add : 'до автоматизации';
   [...$('#c3-bars').children].forEach((b, i) => { if (i) b.style.transform = i <= k ? 'scaleY(1)' : 'scaleY(0)'; });
   PROC.forEach((p, i) => $('#c3-m' + i).classList.toggle('on', i < k));
 }
@@ -823,7 +827,7 @@ const SPOT = [[3.35, 6.55], [15.3, 7.0], [21.0, 6.75], [28.6, -6.2], [28.7, -15.
 const engineer = human({top: '#3A4870', jacket: '#34405E', pants: '#5A6375', helmet: '#FFFFFF', pony: true, hair: '#4A3122', tablet: true, stripes: true, skin: SKIN[0], iris: '#3E6E9A', scale: 1.42});
 const andr = PROC.map((_, u) => { const a = android(u); TOOLS[u](a.tool); return a; });
 // every android reports what got better (illustrative numbers, same example business as the cards)
-const BUBS = [['Лучшее предложение!', 'Заявок ×10', 'Вам понравится!', 'Каналов: 2 → 26'], ['Добро пожаловать!', 'Ответ за 10 секунд', 'Конверсия 8% → 22%'], ['Оказывается, в компании есть прибыль', 'Касса — каждый день', '+2,5 млн ₽ в месяц'],
+const BUBS = [['Лучшее предложение!', 'Заявок ×10', 'Вам понравится!', 'Каналов: 2 → 26'], ['Добро пожаловать!', 'Ответ за 10 секунд', 'Конверсия 8% → 22%'], ['Оказывается, в компании есть прибыль', 'Расхождений нет', 'Кассовых разрывов нет', 'Есть резервный фонд'],
   ['Джоб-крафтинг', 'Well-being', 'Баланс работы и жизни', 'Реализация потенциала', 'Все позиции закрыты'], ['Заказов +200%', 'Качество +40%', 'Заказы в срок: 98%'], ['Доставка быстрее в 3 раза', 'Доставок в срок: 99%', 'Сохранность грузов 99,5%']]
   .map((list, u) => list.map(txt => bubble(txt, ['#FF6B4A', '#4D6BFF', '#E3A93F', '#7F93F5', '#5B5F6E', '#2FB39A'][u])));
 scene.remove(BUBS[2][0]); BUBS[2][0] = richBubble(['Оказывается, в компании', 'есть прибыль'], '#E3A93F', 1.25, 'happy');
@@ -1361,7 +1365,9 @@ function update(t, dt, G0) {
     a.g.visible = a.g.visible && t < END + .5 && !(u === 0 && HIDE_A0);
     const tt2 = t - POP[u] - .4, cyc = Math.max(0, Math.floor(tt2 / 4.2)), bp = ((tt2 % 4.2) + 4.2) % 4.2, list = BUBS[u], bb = list[cyc % list.length];
     list.forEach(b => b.visible = false);
-    bb.visible = up2 && tt2 > 0 && bp > 1.2 && bp < 3.4 && a.g.visible && !(u === 2 && t > OW2 + SH2 + 1 && t < OW2 + SH2 + 10); if (bb.visible) { bb.position.set(x, 3.9, z); bb.material.opacity = Math.min(1, (bp - 1.2) / .2); }
+    // the androids fall silent before the owner takes off, so no phrase covers the flying car
+    const hush = OW2 + SH2 + 9.4 - t;
+    bb.visible = up2 && tt2 > 0 && bp > 1.2 && bp < 3.4 && a.g.visible && hush > 0 && !(u === 2 && t > OW2 + SH2 + 1 && t < OW2 + SH2 + 10); if (bb.visible) { bb.position.set(x, 3.9, z); bb.material.opacity = Math.min(1, (bp - 1.2) / .2, hush / .4); }
   });
   // citizens, customers, traffic
   crowd.forEach(c => { const L = routeLen(c.r); const s = ((t * c.speed + c.off * L) % L); const [x, z] = routeAt(c.r, s); const [x2, z2] = routeAt(c.r, Math.max(0, s - .1)); c.h.g.position.set(x, .16, z); turn(c.h, x - x2, z - z2, dt); animate(c.h, dt, c.speed, t); });

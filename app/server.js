@@ -5,6 +5,7 @@
 //   staff.marketgame.biz  → app/portal + /api/portal/*
 
 import crypto from 'node:crypto';
+import os from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,8 +17,13 @@ import { createAuth, SESSION_COOKIE } from './lib/auth.js';
 import { createLeads, checkOrder, STATUSES, LOST_REASONS } from './lib/leads.js';
 import { createExpenses } from './lib/expenses.js';
 import { createConsultant, PROCESSES, quote } from './lib/consultant.js';
+import { createBotConfig, STYLES } from './lib/botconfig.js';
+import { createUsage } from './lib/usage.js';
+import { MODELS } from './lib/models.js';
+import { PRICING, CURRENCIES } from './lib/catalog.js';
 import { createSetup } from './lib/setup.js';
 import { createDialogs } from './lib/dialogs.js';
+import { createMetrics } from './lib/metrics.js';
 
 const SITE_DIR = path.join(ROOT, 'site');
 const PORTAL_DIR = path.join(ROOT, 'portal');
@@ -44,12 +50,19 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
   const auth = createAuth({ db, bot, secret: cfg.sessionSecret });
   const leads = createLeads({ db, bot, staffUrl: cfg.staffUrl });
   const expenses = createExpenses({ db, bot, timeZone: cfg.timeZone, staffUrl: cfg.staffUrl, log });
+  const usage = createUsage({ db, timeZone: cfg.timeZone });
+  const botcfg = createBotConfig({ db, defaultModel: cfg.model });
   const consultant = createConsultant({
-    db, leads, apiKey: process.env.ANTHROPIC_API_KEY, model: cfg.model, dailyChats: cfg.dailyChats, log, client: consultantClient,
+    db, leads, apiKey: process.env.ANTHROPIC_API_KEY, botcfg, usage, dailyChats: cfg.dailyChats, log, client: consultantClient,
     bot, staffUrl: cfg.staffUrl
   });
   const dialogs = createDialogs({
-    db, bot, timeZone: cfg.timeZone, staffUrl: cfg.staffUrl, apiKey: process.env.ANTHROPIC_API_KEY, client: summaryClient, log
+    db, bot, timeZone: cfg.timeZone, staffUrl: cfg.staffUrl, apiKey: process.env.ANTHROPIC_API_KEY, client: summaryClient, usage, log
+  });
+
+  const metrics = createMetrics({
+    db, dataDir: cfg.dataDir || os.tmpdir(), repoDir: path.join(ROOT, '..'), siteUrl: cfg.siteUrl, staffUrl: cfg.staffUrl,
+    bot, usage, consultant, dailyChats: cfg.dailyChats, log
   });
 
   const setup = createSetup({
@@ -78,7 +91,8 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
   async function siteApi(req, res, url) {
     const ip = clientIp(req);
     if (url.pathname === '/api/config' && req.method === 'GET') {
-      return send(res, 200, { ai: consultant.enabled(), processes: PROCESSES });
+      const prices = PRICING.show ? { currency: PRICING.currency, items: Object.fromEntries(Object.entries(PROCESSES).map(([k, v]) => [k, { ru: v.ru, launch: v.launch, monthly: v.monthly }])) } : null;
+      return send(res, 200, { ai: consultant.enabled(), prices, styles: Object.fromEntries(Object.entries(STYLES).map(([k, v]) => [k, v.label])) });
     }
     if (url.pathname === '/api/health' && req.method === 'GET') {
       const h = bot.health ? bot.health() : {};
@@ -97,7 +111,7 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
       dialogs.recordEvent(body.kind, body.vid);
       return send(res, 200, { ok: true });
     }
-    if (url.pathname !== '/api/chat' && url.pathname !== '/api/lead') throw new HttpError(404, 'not_found');
+    if (!['/api/chat', '/api/lead', '/api/style'].includes(url.pathname)) throw new HttpError(404, 'not_found');
     if (req.method !== 'POST') throw new HttpError(405, 'method');
     if (!sameOrigin(req)) throw new HttpError(403, 'origin');
 
@@ -106,9 +120,14 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
       const body = await readJson(req);
       const out = await consultant.reply({
         chatId: typeof body.chatId === 'string' ? body.chatId.slice(0, 40) : null,
-        text: body.text, ip, page: body.page, utm: body.utm, context: body.context
+        text: body.text, ip, page: body.page, utm: body.utm, context: body.context, style: typeof body.style === 'string' ? body.style : null
       });
       return send(res, 200, out);
+    }
+    if (url.pathname === '/api/style') {
+      if (!chatLimit(ip)) throw new HttpError(429, 'slow_down', 'Слишком часто. Подождите минуту');
+      const body = await readJson(req, 1024);
+      return send(res, 200, consultant.setStyle(String(body.chatId || '').slice(0, 40), String(body.style || '')));
     }
 
     if (url.pathname === '/api/lead') {
@@ -171,7 +190,8 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
     if (p === '/me' && req.method === 'GET') {
       return send(res, 200, {
         owner: getSetting(db, 'owner_name') || 'Владелец',
-        botLinked: bot.linked(), ai: consultant.enabled(), model: cfg.model,
+        botLinked: bot.linked(), ai: consultant.enabled(), model: botcfg.model(), modelName: MODELS[botcfg.model()]?.name,
+        models: Object.fromEntries(Object.entries(MODELS).map(([k, v]) => [k, v.name])),
         statuses: STATUSES, lostReasons: LOST_REASONS, processes: PROCESSES
       });
     }
@@ -213,6 +233,38 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
       return send(res, 200, { dialog: dialogs.release(m[1]) });
     }
 
+    // ---------- ИИ: модель и расход ----------
+    if (p === '/ai' && req.method === 'GET') {
+      return send(res, 200, { model: botcfg.model(), models: MODELS, usage: usage.summary(), ai: consultant.enabled() });
+    }
+    if (p === '/ai/model' && req.method === 'POST') {
+      const body = await readJson(req, 1024);
+      try { botcfg.setModel(body.model); } catch (err) { throw new HttpError(400, 'bad_model', err.message); }
+      return send(res, 200, { model: botcfg.model() });
+    }
+    if (p === '/server' && req.method === 'GET') return send(res, 200, metrics.snapshot());
+    // ---------- прайс ----------
+    if (p === '/prices' && req.method === 'GET') return send(res, 200, { prices: botcfg.prices(), currencies: Object.keys(CURRENCIES) });
+    if (p === '/prices' && req.method === 'POST') {
+      const body = await readJson(req, 32_000);
+      try { botcfg.setPrices(body); } catch (err) { throw new HttpError(400, 'bad_prices', err.message); }
+      return send(res, 200, { prices: botcfg.prices(), currencies: Object.keys(CURRENCIES) });
+    }
+    // ---------- настройка ботов ----------
+    const botView = () => ({ knowledge: botcfg.knowledge(), history: botcfg.history().map((h, i) => ({ i, at: h.at, changed: h.changed })),
+      system: botcfg.system(), styles: STYLES, model: botcfg.model(), modelName: MODELS[botcfg.model()]?.name, showPrices: PRICING.show });
+    if (p === '/bot' && req.method === 'GET') return send(res, 200, botView());
+    if (p === '/bot/knowledge' && req.method === 'POST') {
+      const body = await readJson(req, 64_000);
+      try { botcfg.setKnowledge(body.sections || {}); } catch (err) { throw new HttpError(400, 'bad_request', err.message); }
+      return send(res, 200, botView());
+    }
+    if ((p === '/bot/rollback' || p === '/bot/reset') && req.method === 'POST') {
+      const body = await readJson(req, 1024);
+      try { if (p === '/bot/rollback') botcfg.rollback(body.i); else botcfg.resetSection(body.id); } catch (err) { throw new HttpError(400, 'bad_request', err.message); }
+      return send(res, 200, botView());
+    }
+
     if (p === '/expenses' && req.method === 'GET') {
       return send(res, 200, { expenses: expenses.list(), monthly: expenses.monthlyTotals(), timeZone: cfg.timeZone });
     }
@@ -240,6 +292,8 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
     const url = new URL(req.url, 'http://x');
     const staff = isStaffHost(req);
+    const t0 = Date.now();
+    res.on('finish', () => metrics.request(Date.now() - t0, res.statusCode, url.pathname));
     try {
       if (staff && url.pathname.startsWith('/api/portal/')) return await portalApi(req, res, url);
       if (!staff && url.pathname.startsWith('/api/')) return await siteApi(req, res, url);
@@ -262,7 +316,7 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
     }
   }
 
-  return { handle, auth, leads, expenses, consultant, dialogs };
+  return { handle, auth, leads, expenses, consultant, dialogs, botcfg, usage, metrics };
 }
 
 async function main() {
@@ -293,12 +347,14 @@ async function main() {
   bot.start();
   app.expenses.start();
   app.dialogs.start();
+  app.metrics.start();
 
   const stop = () => {
     log.info('[app] остановка');
     bot.stop();
     app.expenses.stop();
     app.dialogs.stop();
+    app.metrics.stop();
     server.close(() => { db.close(); process.exit(0); });
     setTimeout(() => process.exit(0), 5000).unref();
   };

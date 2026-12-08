@@ -38,7 +38,7 @@ const SUMMARY_SCHEMA = {
   required: ['title', 'summary', 'outcome']
 };
 
-export function createDialogs({ db, bot, timeZone, staffUrl, apiKey, client: injected, log = console }) {
+export function createDialogs({ db, bot, timeZone, staffUrl, apiKey, client: injected, usage = null, log = console }) {
   const client = injected || (apiKey ? new Anthropic({ apiKey, maxRetries: 1, timeout: 30_000 }) : null);
   const today = () => localNow(timeZone).date;
   // Начало местного дня в UTC: «сегодня» считается по часам владельца
@@ -78,6 +78,7 @@ export function createDialogs({ db, bot, timeZone, staffUrl, apiKey, client: inj
       summary: r.summary || (first ? first.text.slice(0, 160) : ''),
       outcome: r.outcome || null,
       ai: Boolean(r.summary),
+      style: r.style || null,
       hasMap: Boolean(map.processes && Object.keys(map.processes).length)
     };
   }
@@ -146,7 +147,8 @@ export function createDialogs({ db, bot, timeZone, staffUrl, apiKey, client: inj
   /* ---------- краткие итоги ---------- */
   async function summarizeOne(r) {
     const transcript = parseJson(r.transcript, []);
-    const text = transcript.map((m) => `${m.who === 'client' ? 'Посетитель' : m.who === 'owner' ? 'Владелец' : 'Консультант'}: ${m.text}`).join('\n').slice(-8000);
+    const text = transcript.map((m) => `${m.who === 'client' ? 'Посетитель' : m.who === 'owner' ? 'Владелец' : m.who === 'event' ? 'Событие' : 'Консультант'}: ${m.text}`).join('\n').slice(-8000);
+    const t = Date.now();
     const res = await client.messages.create({
       model: SUMMARY_MODEL,
       max_tokens: 1500,
@@ -154,6 +156,7 @@ export function createDialogs({ db, bot, timeZone, staffUrl, apiKey, client: inj
       system: 'Ты помогаешь владельцу Market Game разбирать разговоры консультанта на сайте с посетителями. Пиши по-русски, коротко и по делу, без оценок посетителя. Не придумывай того, чего нет в переписке.',
       messages: [{ role: 'user', content: `${r.lead_id ? 'Заявка из разговора есть.' : 'Заявки из разговора нет.'}\n\nПереписка:\n${text}` }]
     });
+    usage?.record({ purpose: 'summary', model: res.model || SUMMARY_MODEL, usage: res.usage, ms: Date.now() - t, chatId: r.id });
     if (res.stop_reason === 'refusal') return null;
     const block = res.content.find((b) => b.type === 'text');
     const data = block ? parseJson(block.text, null) : null;

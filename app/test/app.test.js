@@ -10,6 +10,9 @@ import { createAuth } from '../lib/auth.js';
 import { createLeads, checkOrder } from '../lib/leads.js';
 import { createExpenses, addMonths, localNow, daysBetween } from '../lib/expenses.js';
 import { createConsultant, quote } from '../lib/consultant.js';
+import { createBotConfig } from '../lib/botconfig.js';
+import { createUsage } from '../lib/usage.js';
+import { createMetrics } from '../lib/metrics.js';
 import { createApp } from '../server.js';
 
 const quiet = { info() {}, warn() {}, error() {} };
@@ -174,7 +177,8 @@ test('consultant: tools update the map, quote comes from code, lead only after c
       const q = JSON.parse(results[0].content).quote;
       assert.equal(q.launch, 3000);
       assert.equal(q.monthly, 420);
-      assert.equal(q.bonusGame, true);
+      assert.equal(q.bonusGame, undefined, 'no game bonus any more');
+      assert.equal(q.currency, 'USD');
       return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Начнём с продаж.' }] };
     },
     () => ({ stop_reason: 'tool_use', content: [toolUse('t3', 'submit_lead', { name: 'Анна', via: 'telegram', contact: '@anna', employees: '12', processes: ['sales'], recommendation: null, comment: null, confirmed: false })] }),
@@ -213,6 +217,93 @@ test('consultant: tools update the map, quote comes from code, lead only after c
   assert.equal(lead.transcript.length, 6);
   assert.equal(lead.map.industry, 'прокат скутеров');
   assert.equal(lead.comment, 'Хочет кейс');
+});
+
+test('bot settings: model switch at once, prices, knowledge, visitor style, spend', async () => {
+  const { db, bot } = setup();
+  const leads = createLeads({ db, bot, staffUrl: '' });
+  const usage = createUsage({ db, timeZone: 'Asia/Bangkok' });
+  const botcfg = createBotConfig({ db, defaultModel: 'claude-opus-5-5' });
+  const client = fakeClient([
+    () => ({ stop_reason: 'end_turn', model: 'claude-opus-5-5', usage: { input_tokens: 1000, output_tokens: 100 },
+      content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: 'Здравствуйте!' }] }),
+    () => ({ stop_reason: 'end_turn', model: 'claude-haiku-5-5', usage: { input_tokens: 2000, output_tokens: 200, cache_read_input_tokens: 1000 },
+      content: [{ type: 'text', text: 'Посчитает менеджер.' }] })
+  ]);
+  const c = createConsultant({ db, leads, botcfg, usage, dailyChats: 10, log: quiet, client });
+
+  // Посетитель выбрал стиль до первого сообщения
+  const r1 = await c.reply({ text: 'Привет', style: 'business' });
+  let req = client.calls[0];
+  assert.equal(req.model, 'claude-opus-5-5');
+  assert.equal(req.fallbacks, 'default');
+  assert.match(req.messages[0].content, /^\[Стиль ответа: По-деловому\]\nПривет$/);
+  assert.match(req.system, /## Стиль разговора/);
+  assert.match(req.system, /\| Продажи \| \$600 \| \$90 \|/);
+  assert.match(req.system, /## О компании/);
+  assert.doesNotMatch(req.system, /\{\{|<!--|в подарок|раз в неделю приходит/);
+
+  // Смена стиля видна в портале сразу, модель узнаёт о ней со следующим сообщением
+  c.setStyle(r1.chatId, 'short');
+  // Владелец меняет модель и прайс — действует со следующего сообщения, в том же разговоре
+  botcfg.setModel('claude-haiku-5-5');
+  assert.throws(() => botcfg.setModel('gpt-4'), /Неизвестная модель/);
+  botcfg.setPrices({ currency: 'RUB', items: { sales: { launch: 50000, monthly: 9000 } } });
+  assert.throws(() => botcfg.setPrices({ items: { hr: { launch: -5 } } }), /Персонал/);
+  await c.reply({ chatId: r1.chatId, text: 'Сколько стоит?', style: 'short' });
+  req = client.calls[1];
+  assert.equal(req.model, 'claude-haiku-5-5');
+  assert.equal(req.fallbacks, undefined, 'у Haiku нет запасной модели на сервере');
+  assert.equal(req.betas, undefined);
+  assert.match(req.system, /\| Продажи \| 50\s000 ₽ \| 9\s000 ₽ \|/);
+  assert.ok(req.messages.every((m) => typeof m.content === 'string'), 'история собрана заново из текста, без чужих рассуждений');
+  assert.match(req.messages.at(-1).content, /^\[Стиль ответа: Коротко\]\nСколько стоит\?$/);
+  const row = db.prepare('select style, transcript from chats where id = ?').get(r1.chatId);
+  assert.equal(row.style, 'short');
+  assert.deepEqual(JSON.parse(row.transcript).filter((m) => m.who === 'event').map((m) => m.text),
+    ['Клиент выбрал стиль ответа «По-деловому»', 'Клиент сменил стиль ответа: «По-деловому» → «Коротко»']);
+
+  // Расход: Opus 1000×$4 + 100×$20, Haiku 2000×$0.10 + 200×$0.50 + 1000×$0.01 (за миллион токенов)
+  const u = usage.summary();
+  assert.equal(u.today.calls, 2);
+  assert.ok(Math.abs(u.today.cost - 0.00631) < 1e-9, String(u.today.cost));
+  assert.equal(u.chats, 1);
+  assert.equal(u.byModel.length, 2);
+  assert.equal(u.days.length, 30);
+
+  // Цены можно скрыть: бот зовёт на консультацию
+  botcfg.setPrices({ show: false });
+  assert.match(botcfg.system(), /Цены клиенту не называй/);
+  assert.doesNotMatch(botcfg.system(), /\| Продажи \|.*₽/);
+
+  // База знаний: правка, история, откат
+  botcfg.setKnowledge({ custom: 'Отвечай с примерами из автосервисов.' });
+  assert.match(botcfg.system(), /## Дополнительные указания владельца\n\nОтвечай с примерами из автосервисов\./);
+  assert.deepEqual(botcfg.history()[0].changed, ['Дополнительные указания владельца']);
+  botcfg.rollback(0);
+  assert.doesNotMatch(botcfg.system(), /## Дополнительные указания владельца/);
+  botcfg.setPrices({ currency: 'USD', show: true, items: { sales: { launch: 600, monthly: 90 } } });
+});
+
+test('server panel: lamps, red lamp goes to Telegram at most once an hour', async () => {
+  const { db, dir } = setup();
+  const notes = [];
+  const fakeBot = { enabled: false, linked: () => true, health: () => ({}), notify: async (t) => { notes.push(t); return true; } };
+  const usage = createUsage({ db, timeZone: 'Asia/Bangkok' });
+  const m = createMetrics({ db, dataDir: dir, repoDir: dir, siteUrl: 'http://localhost', staffUrl: 'https://staff.example', bot: fakeBot, usage,
+    consultant: { enabled: () => false, model: () => 'claude-sonnet-5-5' }, dailyChats: 10, log: quiet });
+  for (let i = 0; i < 6; i += 1) m.request(5, 500, '/api/lead');
+  const snap = m.snapshot();
+  const lamp = (id) => snap.lamps.find((l) => l.id === id).level;
+  assert.equal(lamp('tg'), 'warning');
+  assert.equal(lamp('5xx'), 'warning');
+  assert.equal(lamp('claude'), 'caution');
+  assert.equal(snap.master.warning, true);
+  assert.match(snap.message, /нет токена бота/);
+  assert.equal(await m.alerts(), 2);
+  assert.match(notes.join('\n'), /Сервер: НЕТ TELEGRAM/);
+  assert.equal(await m.alerts(), 0, 'повтор не раньше чем через час');
+  m.stop();
 });
 
 test('consultant: refusal and API errors', async () => {
@@ -324,8 +415,39 @@ test('server: host routing, portal login, leads and expenses API', async (t) => 
   r = await request(port, { method: 'POST', host: staff, path: '/api/portal/expenses/1/paid', cookie: ck });
   assert.equal(r.json.expenses[0].next_payment, '2027-02-07');
 
+  // Модель, расход, прайс, настройка ботов, приборы сервера
+  r = await request(port, { host: staff, path: '/api/portal/ai', cookie: ck });
+  assert.ok(r.json.models['claude-sonnet-5-5']);
+  assert.equal(r.json.usage.days.length, 30);
+  r = await request(port, { method: 'POST', host: staff, path: '/api/portal/ai/model', cookie: ck, body: { model: 'claude-haiku-5-5' } });
+  assert.equal(r.json.model, 'claude-haiku-5-5');
+  r = await request(port, { method: 'POST', host: staff, path: '/api/portal/ai/model', cookie: ck, body: { model: 'nope' } });
+  assert.equal(r.status, 400);
+  r = await request(port, { method: 'POST', host: staff, path: '/api/portal/prices', cookie: ck, body: { show: false } });
+  assert.equal(r.json.prices.show, false);
+  r = await request(port, { host: site, path: '/api/config' });
+  assert.equal(r.json.prices, null, 'цены выключены — сайт их не получает');
+  assert.equal(r.json.styles.business, 'По-деловому');
+  r = await request(port, { method: 'POST', host: staff, path: '/api/portal/prices', cookie: ck, body: { show: true, items: { hr: { launch: 'много' } } } });
+  assert.equal(r.status, 400);
+  r = await request(port, { method: 'POST', host: staff, path: '/api/portal/prices', cookie: ck, body: { show: true } });
+  r = await request(port, { method: 'POST', host: staff, path: '/api/portal/bot/knowledge', cookie: ck, body: { sections: { faq: 'Только новые вопросы.' } } });
+  assert.equal(r.json.history.length, 1);
+  assert.match(r.json.system, /## Частые вопросы\n\nТолько новые вопросы\./);
+  r = await request(port, { method: 'POST', host: staff, path: '/api/portal/bot/reset', cookie: ck, body: { id: 'faq' } });
+  assert.match(r.json.system, /Кейсы показываем по запросу/);
+  r = await request(port, { host: staff, path: '/api/portal/server', cookie: ck });
+  assert.equal(r.status, 200);
+  assert.ok(r.json.lamps.find((l) => l.id === 'engine' && l.level === 'ok'));
+  assert.ok(r.json.host.cores >= 1 && r.json.host.mem.total > 0);
+  assert.ok(r.json.engine.rpm > 0, 'запросы считаются');
+  r = await request(port, { host: site, path: '/api/portal/server' });
+  assert.equal(r.status, 404);
+
   r = await request(port, { method: 'POST', host: staff, path: '/api/portal/logout', cookie: ck });
   r = await request(port, { host: staff, path: '/api/portal/leads', cookie: ck });
+  assert.equal(r.status, 401);
+  r = await request(port, { host: staff, path: '/api/portal/server', cookie: ck });
   assert.equal(r.status, 401);
 });
 

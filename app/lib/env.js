@@ -61,7 +61,7 @@ export function config() {
     // Одноразовый код страницы /setup: её печатает deploy/setup.sh
     setupCode: e.SETUP_CODE || '',
     sessionSecret: e.SESSION_SECRET || '',
-    model: e.CLAUDE_MODEL || 'claude-opus-5-5',
+    model: e.CLAUDE_MODEL || 'claude-sonnet-5-5',
     // Сколько новых разговоров с консультантом в сутки — защита бюджета
     dailyChats: Number(e.CONSULTANT_DAILY_CHATS || 300),
     secureCookies: e.SECURE_COOKIES !== '0'
