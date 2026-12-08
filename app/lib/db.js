@@ -1,0 +1,103 @@
+// База на встроенном в Node SQLite: один файл data/marketgame.db, без
+// отдельного сервера базы. Схема создаётся при запуске.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+const SCHEMA = `
+create table if not exists chats (
+  id text primary key,
+  created_at text not null,
+  updated_at text not null,
+  messages text not null default '[]',   -- история для Claude API, как есть
+  transcript text not null default '[]', -- переписка для портала: [{who, text, at}]
+  map text not null default '{}',        -- схема бизнеса из разговора
+  lead_id integer,
+  turns integer not null default 0,
+  ip text, page text, utm text
+);
+create table if not exists leads (
+  id integer primary key autoincrement,
+  created_at text not null,
+  updated_at text not null,
+  chat_id text,
+  name text, via text, contact text, comment text,
+  industry text, size text, processes text, pains text, recommendation text,
+  quote text,                             -- цена набора: {launch, monthly, currency, bonusGame}
+  status text not null default 'new',
+  lost_reason text,
+  source text not null default 'consultant'
+);
+create table if not exists lead_notes (
+  id integer primary key autoincrement,
+  lead_id integer not null,
+  created_at text not null,
+  text text not null
+);
+create table if not exists settings (key text primary key, value text);
+create table if not exists login_codes (
+  id integer primary key autoincrement,
+  code_hash text not null,
+  created_at integer not null,
+  expires_at integer not null,
+  attempts integer not null default 0,
+  used integer not null default 0
+);
+create table if not exists sessions (
+  token_hash text primary key,
+  created_at integer not null,
+  expires_at integer not null
+);
+create table if not exists expenses (
+  id integer primary key autoincrement,
+  category text not null,
+  vendor text not null,
+  item text not null,
+  period text not null default 'monthly',
+  amount real,
+  currency text,
+  started_on text,
+  next_payment text,
+  auto_renew integer not null default 1,
+  remind_days text not null default '[3,1]',
+  notes text,
+  active integer not null default 1
+);
+create table if not exists reminders_sent (
+  expense_id integer not null,
+  due_date text not null,
+  days_before integer not null,
+  sent_at text not null,
+  primary key (expense_id, due_date, days_before)
+);
+`;
+
+export function openDb(dataDir) {
+  fs.mkdirSync(dataDir, { recursive: true });
+  const db = new DatabaseSync(path.join(dataDir, 'marketgame.db'));
+  db.exec('pragma journal_mode = wal; pragma foreign_keys = on;');
+  db.exec(SCHEMA);
+  // Новые колонки для баз, созданных раньше
+  const has = (table, col) => db.prepare(`pragma table_info(${table})`).all().some((c) => c.name === col);
+  for (const [table, col] of [['leads', 'quote'], ['leads', 'lost_reason']]) {
+    if (!has(table, col)) db.exec(`alter table ${table} add column ${col} text`);
+  }
+  return db;
+}
+
+export const now = () => new Date().toISOString();
+
+export function getSetting(db, key) {
+  const row = db.prepare('select value from settings where key = ?').get(key);
+  return row ? row.value : null;
+}
+
+export function setSetting(db, key, value) {
+  db.prepare('insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value')
+    .run(key, value == null ? null : String(value));
+}
+
+export const parseJson = (text, fallback) => {
+  try { return JSON.parse(text); } catch { return fallback; }
+};

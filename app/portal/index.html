@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Портал Market Game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F4F2EC,#121317);--ink:light-dark(#17171B,#EEECE6);--mute:light-dark(#5F5F69,#A6A6B0);--line:light-dark(#DAD6CB,#2D2E36);
+--card:light-dark(#FFFFFF,#1B1C22);--soft:light-dark(#EAE6DB,#1A1B21);--red:light-dark(#B5321C,#FF7A5C);--btn:#C23A24;--btn2:#A12E1B;
+--green:light-dark(#1C7A4A,#5FD69A);--amber:light-dark(#9A5B00,#F2B544);--blue:light-dark(#1F5FA8,#7FB2F0)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 Manrope,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--blue)}
+:focus-visible{outline:3px solid #FF8A3D;outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 16px;border:2px solid var(--btn);background:var(--btn);color:#fff;font-weight:800;border-radius:10px;cursor:pointer;text-decoration:none}
+.btn:hover{background:var(--btn2);border-color:var(--btn2)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn--ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn--ghost:hover{background:var(--soft);border-color:var(--line)}
+.btn--sm{min-height:34px;padding:4px 11px;font-size:14px;border-width:1.5px}
+input,select,textarea{background:var(--card);border:1.5px solid var(--line);border-radius:9px;padding:9px 11px;width:100%}
+textarea{resize:vertical;min-height:70px}
+label{display:grid;gap:4px;font-weight:700;font-size:13.5px;color:var(--mute)}
+.logo{font-family:Unbounded,Manrope,sans-serif;font-weight:700;font-size:17px;white-space:nowrap}
+.logo b{color:var(--btn)}
+.err{color:var(--red);font-weight:700;min-height:1.5em;margin:6px 0 0}
+
+/* вход */
+.login{min-height:100svh;display:grid;place-items:center;padding:24px 16px}
+.login__box{width:min(400px,100%);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px}
+.login h1{font-family:Unbounded,Manrope,sans-serif;font-size:21px;margin:14px 0 8px}
+.login p{color:var(--mute);margin:0 0 14px}
+.code{font-size:26px;letter-spacing:.35em;text-align:center;font-weight:800}
+.login__row{display:grid;gap:10px}
+.hint{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--ink)}
+.hint code{font-weight:800}
+
+/* приложение */
+.top{position:sticky;top:0;z-index:5;background:color-mix(in oklab,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:14px;padding:10px max(16px,env(safe-area-inset-left,0px)) 10px max(16px,env(safe-area-inset-right,0px));flex-wrap:wrap}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1}
+.tab{flex:none;border:0;background:transparent;padding:8px 12px;border-radius:9px;font-weight:800;cursor:pointer;color:var(--mute);display:inline-flex;gap:6px;align-items:center}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.badge{background:var(--btn);color:#fff;border-radius:10px;padding:0 7px;font-size:12.5px;line-height:19px}
+main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe-area-inset-right,0px));max-width:1500px;margin-inline:auto}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.bar h2{font-family:Unbounded,Manrope,sans-serif;font-size:20px;margin:0 auto 0 0}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 12px;font-weight:700;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--soft)}
+.empty{color:var(--mute);background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center}
+
+/* доска */
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);gap:10px;overflow-x:auto;padding-bottom:8px;align-items:start}
+.col{background:var(--soft);border-radius:14px;padding:8px;display:grid;gap:8px}
+.col h3{margin:2px 4px 2px;font-size:14px;display:flex;justify-content:space-between;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;text-align:left;display:grid;gap:3px;width:100%}
+.card:hover{border-color:var(--mute)}
+.card b{font-size:15.5px}
+.card small{color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{font-size:12.5px;font-weight:700;background:var(--soft);border-radius:7px;padding:1px 7px}
+.wait{font-size:12.5px;font-weight:800;color:var(--amber)}
+.wait--hot{color:var(--red)}
+.list{display:grid;gap:8px}
+.list .card{grid-template-columns:auto 1fr auto;align-items:center;gap:4px 12px}
+.st{font-size:12.5px;font-weight:800;border-radius:7px;padding:2px 8px;background:var(--soft);white-space:nowrap}
+
+/* карточка заявки */
+.sheet{position:fixed;inset:0;z-index:20;display:grid;justify-items:end;background:rgb(0 0 0/.35)}
+.sheet__in{width:min(640px,100%);height:100%;overflow:auto;background:var(--bg);padding:18px 18px 40px;border-left:1px solid var(--line)}
+.sheet__top{display:flex;gap:10px;align-items:start;margin-bottom:12px}
+.sheet__top h2{font-family:Unbounded,Manrope,sans-serif;font-size:20px;margin:0;flex:1}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.box h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 6px}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:3px 12px}
+.kv dt{color:var(--mute)}
+.kv dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.stages{display:flex;flex-wrap:wrap;gap:6px}
+.stages button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.map6{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+@media(max-width:520px){.map6{grid-template-columns:repeat(2,1fr)}}
+.blk{border-radius:10px;padding:7px 9px;border:1.5px solid var(--line);font-size:13.5px}
+.blk b{display:block}
+.blk--pain{border-color:var(--red);background:color-mix(in oklab,var(--red) 10%,transparent)}
+.blk--ok{border-color:var(--green)}
+.msgs{display:grid;gap:6px}
+.msg{max-width:88%;padding:7px 11px;border-radius:12px;background:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere}
+.msg--client{justify-self:end;background:color-mix(in oklab,var(--blue) 16%,var(--card))}
+.msg small{display:block;color:var(--mute);font-size:11.5px}
+.notes{display:grid;gap:6px;margin-bottom:8px}
+.note{border-left:3px solid var(--line);padding:2px 10px}
+.note small{color:var(--mute)}
+
+/* расходы */
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.tile small{display:block;color:var(--mute);font-weight:700}
+.tile b{font-size:22px;font-family:Unbounded,Manrope,sans-serif}
+.exp{display:grid;gap:8px}
+.ex{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center}
+.ex__n{font-weight:800}
+.ex__d{color:var(--mute);font-size:14px}
+.ex__due{text-align:right}
+.ex__due b{display:block;font-size:18px}
+.ex__btns{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.soon{color:var(--amber)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.form .full{grid-column:1/-1}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:10px;font-weight:700;z-index:40}
+</style>
+</head>
+<body>
+
+<section class="login" id="login" hidden>
+  <div class="login__box">
+    <div class="logo">Market <b>Game</b> · портал</div>
+    <h1>Вход по коду из Telegram</h1>
+    <p id="loginText">Нажмите кнопку — бот пришлёт код в ваш Telegram.</p>
+    <div class="hint" id="notLinked" hidden>Бот ещё не знает владельца. Откройте бота в Telegram и отправьте ему <code>/start</code> и код привязки из файла <code>app/.env</code> на сервере (строка <code>OWNER_LINK_CODE</code>). Потом обновите эту страницу.</div>
+    <div class="login__row" id="step1">
+      <button class="btn" id="getCode" type="button">Получить код</button>
+    </div>
+    <form class="login__row" id="step2" hidden>
+      <label>Код из Telegram<input class="code" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" required></label>
+      <button class="btn" type="submit">Войти</button>
+      <button class="btn btn--ghost" type="button" id="again">Прислать новый код</button>
+    </form>
+    <p class="err" id="loginErr" role="alert"></p>
+  </div>
+</section>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="logo">Market <b>Game</b></div>
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="leads" aria-selected="true">Заявки <span class="badge" id="newCount" hidden></span></button>
+      <button class="tab" role="tab" data-tab="chats" aria-selected="false">Разговоры</button>
+      <button class="tab" role="tab" data-tab="expenses" aria-selected="false">Расходы</button>
+      <button class="tab" role="tab" data-tab="settings" aria-selected="false">Система</button>
+    </nav>
+  </header>
+  <main>
+    <section id="leads">
+      <div class="bar">
+        <h2>Заявки</h2>
+        <div class="seg" role="group" aria-label="Вид">
+          <button type="button" data-view="board" aria-pressed="true">Доска</button>
+          <button type="button" data-view="list" aria-pressed="false">Список</button>
+        </div>
+      </div>
+      <div id="leadsBody"></div>
+    </section>
+
+    <section id="chats" hidden>
+      <div class="bar"><h2>Разговоры с консультантом</h2></div>
+      <p class="ex__d" style="margin-top:-6px">Все разговоры на сайте, в том числе те, что не дошли до заявки.</p>
+      <div class="list" id="chatsBody"></div>
+    </section>
+
+    <section id="expenses" hidden>
+      <div class="bar">
+        <h2>Расходы</h2>
+        <button class="btn btn--sm" type="button" id="addExp">Добавить расход</button>
+      </div>
+      <form class="form" id="expForm" hidden>
+        <label>Категория<input name="category" required placeholder="Сервер, домен, ИИ…"></label>
+        <label>Поставщик<input name="vendor" required placeholder="OVHcloud"></label>
+        <label class="full">Что это<input name="item" required></label>
+        <label>Сумма<input name="amount" type="number" min="0" step="0.01" required></label>
+        <label>Валюта<select name="currency"><option>USD</option><option>EUR</option><option>THB</option><option>RUB</option></select></label>
+        <label>Период<select name="period"><option value="monthly">Каждый месяц</option><option value="quarterly">Раз в квартал</option><option value="yearly">Раз в год</option><option value="once">Разово</option></select></label>
+        <label>Следующая оплата<input name="nextPayment" type="date" required></label>
+        <label>Начало<input name="startedOn" type="date"></label>
+        <label>Напомнить за, дней<input name="remind" value="3, 1"></label>
+        <label style="align-content:end;grid-auto-flow:column;justify-content:start;gap:8px"><input name="autoRenew" type="checkbox" checked style="width:auto"> Автопродление</label>
+        <label class="full">Заметка<textarea name="notes"></textarea></label>
+        <div class="full" style="display:flex;gap:8px"><button class="btn" type="submit">Сохранить</button><button class="btn btn--ghost" type="button" id="expCancel">Отмена</button></div>
+      </form>
+      <div class="sum" id="expSum"></div>
+      <div class="exp" id="expBody"></div>
+      <p class="ex__d" style="margin-top:12px">Напоминания приходят в Telegram за 3 и за 1 день до оплаты, после 10:00. При автопродлении дата следующей оплаты переносится сама.</p>
+    </section>
+
+    <section id="settings" hidden>
+      <div class="bar"><h2>Система</h2></div>
+      <div class="box"><dl class="kv" id="sys"></dl></div>
+      <button class="btn btn--ghost" type="button" id="logout">Выйти</button>
+    </section>
+  </main>
+</div>
+
+<div class="sheet" id="sheet" hidden><div class="sheet__in" id="sheetIn" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n, cur = 'USD') => n == null ? '—' : (cur === 'USD' ? '$' + Number(n).toLocaleString('en-US') : Number(n).toLocaleString('ru-RU') + ' ' + cur);
+const MONTHS = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const fmtDay = (d) => { const [y, m, dd] = d.split('-').map(Number); return `${dd} ${MONTHS[m - 1]} ${y}`; };
+const fmtTime = (iso) => new Date(iso).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const ago = (iso) => { const m = Math.floor((Date.now() - Date.parse(iso)) / 60000); if (m < 60) return `${m} мин`; const h = Math.floor(m / 60); if (h < 48) return `${h} ч`; return `${Math.floor(h / 24)} дн`; };
+
+let ME = null, LEADS = [], VIEW = 'board';
+try { VIEW = localStorage.getItem('mg_view') || 'board'; } catch {}
+
+async function api(path, body) {
+  const res = await fetch('/api/portal' + path, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== '/login') { showLogin(); throw new Error(data.message || 'Нужно войти'); }
+  if (!res.ok) throw new Error(data.message || 'Ошибка ' + res.status);
+  return data;
+}
+function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2600); }
+
+/* ---------- вход ---------- */
+async function showLogin() {
+  $('#app').hidden = true; $('#login').hidden = false;
+  try {
+    const s = await fetch('/api/portal/status').then((r) => r.json());
+    $('#notLinked').hidden = s.botLinked;
+    $('#getCode').disabled = !s.botLinked;
+    if (!s.botEnabled) $('#loginText').textContent = 'Telegram-бот не настроен на сервере: нет TELEGRAM_BOT_TOKEN в app/.env.';
+  } catch {}
+}
+$('#getCode').onclick = $('#again').onclick = async (e) => {
+  $('#loginErr').textContent = '';
+  e.target.disabled = true;
+  try { await api('/login/code', {}); $('#step1').hidden = true; $('#step2').hidden = false; $('#code').value = ''; $('#code').focus(); toast('Код отправлен в Telegram'); }
+  catch (err) { $('#loginErr').textContent = err.message; }
+  finally { e.target.disabled = false; }
+};
+$('#step2').onsubmit = async (e) => {
+  e.preventDefault(); $('#loginErr').textContent = '';
+  try { await api('/login', { code: $('#code').value.trim() }); start(); }
+  catch (err) { $('#loginErr').textContent = err.message; }
+};
+$('#logout').onclick = async () => { await api('/logout', {}).catch(() => {}); location.hash = ''; showLogin(); };
+
+/* ---------- вкладки ---------- */
+function openTab(name) {
+  for (const b of document.querySelectorAll('.tab')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
+  for (const id of ['leads', 'chats', 'expenses', 'settings']) $('#' + id).hidden = id !== name;
+  if (name === 'chats') loadChats();
+  if (name === 'expenses') loadExpenses();
+  if (name === 'settings') renderSys();
+}
+for (const b of document.querySelectorAll('.tab')) b.onclick = () => { history.replaceState(null, '', '#' + b.dataset.tab); openTab(b.dataset.tab); };
+
+/* ---------- заявки ---------- */
+const statusLabel = (k) => (ME.statuses.find((s) => s[0] === k) || [k, k])[1];
+function waitBadge(l) {
+  if (l.status !== 'new') return '';
+  const m = (Date.now() - Date.parse(l.created_at)) / 60000;
+  return `<span class="wait ${m > 120 ? 'wait--hot' : ''}">ждёт ${ago(l.created_at)}</span>`;
+}
+function leadCard(l) {
+  const q = l.quote && l.quote.launch ? `<small>${money(l.quote.launch)} + ${money(l.quote.monthly)}/мес</small>` : '';
+  if (VIEW === 'list') {
+    return `<button class="card" data-lead="${l.id}"><span class="st">${esc(statusLabel(l.status))}</span>
+      <span><b>${esc(l.name)}</b> · ${esc(l.contact)}<br><small>${esc(l.industry || '')} ${l.processes.map(esc).join(', ')}</small></span>
+      <small>№ ${l.id} · ${fmtTime(l.created_at)}</small></button>`;
+  }
+  return `<button class="card" data-lead="${l.id}"><small>№ ${l.id} · ${fmtTime(l.created_at)} · ${l.source === 'form' ? 'форма' : 'консультант'}</small>
+    <b>${esc(l.name)}</b><span>${esc(l.via ? l.via + ': ' : '')}${esc(l.contact)}</span>
+    ${l.industry ? `<small>${esc(l.industry)}${l.size ? ', ' + esc(l.size) : ''}</small>` : ''}
+    ${l.processes.length ? `<span class="chips">${l.processes.map((p) => `<span class="chip">${esc(p)}</span>`).join('')}</span>` : ''}
+    ${q}${waitBadge(l)}</button>`;
+}
+function renderLeads() {
+  const body = $('#leadsBody');
+  const fresh = LEADS.filter((l) => l.status === 'new').length;
+  $('#newCount').hidden = !fresh; $('#newCount').textContent = fresh;
+  document.title = (fresh ? `(${fresh}) ` : '') + 'Портал Market Game';
+  for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === VIEW));
+  if (!LEADS.length) { body.innerHTML = '<div class="empty">Заявок пока нет. Как только консультант на сайте или форма соберут контакт, заявка появится здесь и придёт в Telegram.</div>'; return; }
+  if (VIEW === 'list') { body.innerHTML = `<div class="list">${LEADS.map(leadCard).join('')}</div>`; return; }
+  // Отказы старше 14 дней на доске не показываем
+  const old = Date.now() - 14 * 86400000;
+  body.innerHTML = `<div class="board">${ME.statuses.map(([k, label]) => {
+    const items = LEADS.filter((l) => l.status === k && !(k === 'lost' && Date.parse(l.updated_at) < old));
+    return `<div class="col"><h3><span>${esc(label)}</span><span>${items.length}</span></h3>${items.map(leadCard).join('')}</div>`;
+  }).join('')}</div>`;
+}
+for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => { VIEW = b.dataset.view; try { localStorage.setItem('mg_view', VIEW); } catch {} renderLeads(); };
+$('#leadsBody').onclick = (e) => { const c = e.target.closest('[data-lead]'); if (c) openLead(Number(c.dataset.lead)); };
+async function loadLeads() { const d = await api('/leads'); LEADS = d.leads; renderLeads(); }
+
+function contactLink(via, contact) {
+  const c = String(contact || '').trim();
+  const digits = c.replace(/[^\d]/g, '');
+  if (/^@?[a-z0-9_]{4,}$/i.test(c) && /telegram/i.test(via || '')) return `<a href="https://t.me/${esc(c.replace(/^@/, ''))}" target="_blank" rel="noopener">${esc(c)}</a>`;
+  if (/whatsapp/i.test(via || '') && digits.length >= 8) return `<a href="https://wa.me/${digits}" target="_blank" rel="noopener">${esc(c)}</a>`;
+  if (/@/.test(c) && /\./.test(c) && !c.startsWith('@')) return `<a href="mailto:${esc(c)}">${esc(c)}</a>`;
+  if (digits.length >= 8) return `<a href="tel:+${digits}">${esc(c)}</a>`;
+  return esc(c);
+}
+function mapBlocks(map) {
+  if (!map || !map.processes) return '';
+  return `<div class="map6">${Object.entries(ME.processes).map(([k, p]) => {
+    const v = map.processes[k] || { status: 'unknown' };
+    return `<div class="blk blk--${v.status}"><b>${esc(p.ru)}</b>${v.status === 'pain' ? 'болит' : v.status === 'ok' ? 'работает' : 'не обсуждали'}${v.note ? `<br><small>${esc(v.note)}</small>` : ''}</div>`;
+  }).join('')}</div>`;
+}
+function transcript(list) {
+  if (!list || !list.length) return '<p class="ex__d">Переписки нет — заявка пришла с формы.</p>';
+  return `<div class="msgs">${list.map((m) => `<div class="msg ${m.who === 'client' ? 'msg--client' : ''}">${esc(m.text)}<small>${m.who === 'client' ? 'Клиент' : 'Консультант'} · ${fmtTime(m.at)}</small></div>`).join('')}</div>`;
+}
+function openSheet(html) { $('#sheetIn').innerHTML = html; $('#sheet').hidden = false; $('#sheetIn').querySelector('[data-close]')?.focus(); }
+function closeSheet() { $('#sheet').hidden = true; if (/^#(lead|chat)-/.test(location.hash)) history.replaceState(null, '', '#' + (location.hash.startsWith('#chat') ? 'chats' : 'leads')); }
+$('#sheet').onclick = (e) => { if (e.target.id === 'sheet' || e.target.closest('[data-close]')) closeSheet(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+
+async function openLead(id) {
+  history.replaceState(null, '', '#lead-' + id);
+  let lead;
+  try { lead = (await api('/leads/' + id)).lead; } catch (err) { toast(err.message); return; }
+  renderLead(lead);
+}
+function renderLead(l) {
+  const q = l.quote && l.quote.launch ? `${money(l.quote.launch)} запуск + ${money(l.quote.monthly)} в месяц${l.quote.bonusGame ? ' · игра в подарок' : ''}` : '—';
+  openSheet(`
+    <div class="sheet__top"><h2 id="sheetTitle">№ ${l.id} · ${esc(l.name)}</h2><button class="btn btn--ghost btn--sm" data-close>Закрыть</button></div>
+    <div class="box"><h3>Контакт</h3><dl class="kv">
+      <dt>${esc(l.via || 'Контакт')}</dt><dd>${contactLink(l.via, l.contact)}</dd>
+      <dt>Пришла</dt><dd>${fmtTime(l.created_at)} · ${l.source === 'form' ? 'форма на сайте' : 'консультант'}</dd>
+      ${l.industry ? `<dt>Бизнес</dt><dd>${esc(l.industry)}${l.size ? ', ' + esc(l.size) : ''}</dd>` : ''}
+      <dt>Процессы</dt><dd>${l.processes.map(esc).join(', ') || '—'}</dd>
+      <dt>Набор</dt><dd>${q}</dd>
+      ${l.recommendation ? `<dt>Совет</dt><dd>${esc(l.recommendation)}</dd>` : ''}
+      ${l.comment ? `<dt>Комментарий</dt><dd>${esc(l.comment)}</dd>` : ''}
+      ${l.pains && l.pains.length ? `<dt>Боли</dt><dd>${l.pains.map(esc).join('; ')}</dd>` : ''}
+    </dl></div>
+    <div class="box"><h3>Этап</h3>
+      <div class="stages">${ME.statuses.map(([k, label]) => `<button class="btn btn--ghost btn--sm" data-status="${k}" aria-pressed="${l.status === k}">${esc(label)}</button>`).join('')}</div>
+      <form id="lostForm" hidden style="margin-top:10px;display:grid;gap:8px">
+        <label>Причина отказа<select name="reason">${ME.lostReasons.map((r) => `<option>${esc(r)}</option>`).join('')}</select></label>
+        <input name="more" placeholder="Комментарий (необязательно)">
+        <button class="btn btn--sm" type="submit">Отметить отказ</button>
+      </form>
+      ${l.status === 'lost' && l.lost_reason ? `<p class="ex__d" style="margin:8px 0 0">Причина: ${esc(l.lost_reason)}</p>` : ''}
+    </div>
+    ${l.map && l.map.processes ? `<div class="box"><h3>Схема бизнеса</h3>${mapBlocks(l.map)}</div>` : ''}
+    <div class="box"><h3>Заметки</h3>
+      <div class="notes">${(l.notes || []).map((n) => `<div class="note">${esc(n.text)}<br><small>${fmtTime(n.created_at)}</small></div>`).join('') || '<p class="ex__d">Пока пусто.</p>'}</div>
+      <form id="noteForm" style="display:grid;gap:8px"><textarea name="text" placeholder="Созвонились, договорились об аудите…" required></textarea><button class="btn btn--sm" type="submit">Добавить заметку</button></form>
+    </div>
+    <div class="box"><h3>Разговор с консультантом</h3>${transcript(l.transcript)}</div>`);
+  const sheet = $('#sheetIn');
+  sheet.querySelectorAll('[data-status]').forEach((b) => b.onclick = async () => {
+    if (b.dataset.status === 'lost') { const f = sheet.querySelector('#lostForm'); f.hidden = !f.hidden; return; }
+    try { const d = await api(`/leads/${l.id}/status`, { status: b.dataset.status }); renderLead(d.lead); loadLeads(); toast('Этап: ' + statusLabel(d.lead.status)); }
+    catch (err) { toast(err.message); }
+  });
+  sheet.querySelector('#lostForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const reason = [f.get('reason'), f.get('more')].filter(Boolean).join(': ');
+    try { const d = await api(`/leads/${l.id}/status`, { status: 'lost', reason }); renderLead(d.lead); loadLeads(); } catch (err) { toast(err.message); }
+  };
+  sheet.querySelector('#noteForm').onsubmit = async (e) => {
+    e.preventDefault();
+    try { const d = await api(`/leads/${l.id}/notes`, { text: new FormData(e.target).get('text') }); renderLead(d.lead); } catch (err) { toast(err.message); }
+  };
+}
+
+/* ---------- разговоры ---------- */
+async function loadChats() {
+  const d = await api('/chats');
+  $('#chatsBody').innerHTML = d.chats.length ? d.chats.map((c) => `<button class="card" data-chat="${esc(c.id)}">
+    <span class="st">${c.lead_id ? 'Заявка № ' + c.lead_id : c.turns + ' сообщ.'}</span>
+    <span>${esc(c.first || '…')}</span><small>${fmtTime(c.updated_at)}</small></button>`).join('')
+    : '<div class="empty">Разговоров пока не было.</div>';
+}
+$('#chatsBody').onclick = async (e) => {
+  const c = e.target.closest('[data-chat]'); if (!c) return;
+  history.replaceState(null, '', '#chat-' + c.dataset.chat);
+  const { chat } = await api('/chats/' + c.dataset.chat);
+  openSheet(`<div class="sheet__top"><h2 id="sheetTitle">Разговор · ${fmtTime(chat.created_at)}</h2><button class="btn btn--ghost btn--sm" data-close>Закрыть</button></div>
+    ${chat.lead_id ? `<p><button class="btn btn--sm" data-open-lead="${chat.lead_id}">Открыть заявку № ${chat.lead_id}</button></p>` : ''}
+    ${chat.map && chat.map.processes ? `<div class="box"><h3>Схема бизнеса</h3>${mapBlocks(chat.map)}</div>` : ''}
+    <div class="box">${transcript(chat.transcript)}</div>`);
+  $('#sheetIn [data-open-lead]')?.addEventListener('click', (ev) => openLead(Number(ev.target.dataset.openLead)));
+};
+
+/* ---------- расходы ---------- */
+let EXP = [], editing = null;
+const PERIOD = { monthly: 'в месяц', quarterly: 'в квартал', yearly: 'в год', once: 'разово' };
+function daysLeft(date) {
+  const today = new Date(); const t = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((Date.parse(date + 'T00:00:00Z') - t) / 86400000);
+}
+async function loadExpenses() { renderExpenses(await api('/expenses')); }
+function renderExpenses(d) {
+  EXP = d.expenses;
+  const totals = Object.entries(d.monthly || {});
+  const next = EXP.find((e) => e.next_payment);
+  $('#expSum').innerHTML = `<div class="tile"><small>В месяц</small><b>${totals.length ? totals.map(([c, v]) => money(v, c)).join(' + ') : '—'}</b></div>
+    ${next ? `<div class="tile"><small>Ближайшая оплата</small><b>${fmtDay(next.next_payment)}</b></div>` : ''}`;
+  $('#expBody').innerHTML = EXP.length ? EXP.map((e) => {
+    const left = e.next_payment ? daysLeft(e.next_payment) : null;
+    const when = left == null ? '' : left < 0 ? 'дата прошла' : left === 0 ? 'сегодня' : left === 1 ? 'завтра' : `через ${left} дн.`;
+    return `<div class="ex">
+      <div><div class="ex__n">${esc(e.vendor)} · ${esc(e.category)}</div><div class="ex__d">${esc(e.item)}</div>
+        <div class="ex__d">${money(e.amount, e.currency)} ${PERIOD[e.period]} · ${e.auto_renew ? 'автопродление' : 'оплата вручную'} · напомнить за ${e.remind_days.join(' и ')} дн.${e.started_on ? ' · с ' + fmtDay(e.started_on) : ''}</div>
+        ${e.notes ? `<div class="ex__d">${esc(e.notes)}</div>` : ''}</div>
+      <div class="ex__due">${e.next_payment ? `<b>${fmtDay(e.next_payment)}</b><span class="${left != null && left <= 3 ? 'soon' : 'ex__d'}">${when}</span>` : '<span class="ex__d">без даты</span>'}</div>
+      <div class="ex__btns">${e.next_payment ? `<button class="btn btn--sm" data-paid="${e.id}">Оплачено</button>` : ''}
+        <button class="btn btn--ghost btn--sm" data-edit="${e.id}">Изменить</button>
+        <button class="btn btn--ghost btn--sm" data-arch="${e.id}">В архив</button></div></div>`;
+  }).join('') : '<div class="empty">Расходов нет.</div>';
+}
+$('#expBody').onclick = async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  try {
+    if (b.dataset.paid) { renderExpenses(await api(`/expenses/${b.dataset.paid}/paid`, {})); toast('Следующая дата перенесена'); }
+    if (b.dataset.arch && confirm('Убрать расход в архив? Напоминаний больше не будет.')) renderExpenses(await api(`/expenses/${b.dataset.arch}/archive`, {}));
+    if (b.dataset.edit) showExpForm(EXP.find((x) => x.id === Number(b.dataset.edit)));
+  } catch (err) { toast(err.message); }
+};
+function showExpForm(e) {
+  editing = e ? e.id : null;
+  const f = $('#expForm'); f.reset(); f.hidden = false;
+  if (e) {
+    for (const k of ['category', 'vendor', 'item', 'amount', 'currency', 'period', 'notes']) f.elements[k].value = e[k] ?? '';
+    f.elements.nextPayment.value = e.next_payment || '';
+    f.elements.startedOn.value = e.started_on || '';
+    f.elements.remind.value = e.remind_days.join(', ');
+    f.elements.autoRenew.checked = e.auto_renew;
+  }
+  f.elements.category.focus();
+}
+$('#addExp').onclick = () => showExpForm(null);
+$('#expCancel').onclick = () => { $('#expForm').hidden = true; };
+$('#expForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  const body = {
+    category: f.category.value, vendor: f.vendor.value, item: f.item.value, amount: f.amount.value, currency: f.currency.value,
+    period: f.period.value, nextPayment: f.nextPayment.value, startedOn: f.startedOn.value || null, notes: f.notes.value,
+    autoRenew: f.autoRenew.checked, remindDaysBefore: f.remind.value.split(/[ ,;]+/).filter(Boolean).map(Number)
+  };
+  try { renderExpenses(await api(editing ? `/expenses/${editing}` : '/expenses', body)); e.target.hidden = true; toast('Сохранено'); }
+  catch (err) { toast(err.message); }
+};
+
+/* ---------- система ---------- */
+function renderSys() {
+  $('#sys').innerHTML = `<dt>Владелец</dt><dd>${esc(ME.owner)}</dd>
+    <dt>Telegram-бот</dt><dd>${ME.botLinked ? 'привязан, заявки и напоминания приходят' : 'не привязан'}</dd>
+    <dt>ИИ-консультант</dt><dd>${ME.ai ? 'включён · ' + esc(ME.model) : 'нет ключа ANTHROPIC_API_KEY — на сайте работает простой сценарий с формой'}</dd>`;
+}
+
+/* ---------- старт ---------- */
+async function start() {
+  try { ME = await api('/me'); } catch { return; }
+  $('#login').hidden = true; $('#app').hidden = false;
+  await loadLeads().catch((e) => toast(e.message));
+  route();
+  clearInterval(start.t);
+  start.t = setInterval(() => { if (!document.hidden && !$('#leads').hidden) loadLeads().catch(() => {}); }, 30000);
+}
+function route() {
+  const h = location.hash.slice(1);
+  const m = h.match(/^lead-(\d+)$/);
+  if (m) { openTab('leads'); openLead(Number(m[1])); return; }
+  openTab(['chats', 'expenses', 'settings'].includes(h) ? h : 'leads');
+}
+window.addEventListener('hashchange', () => { if (ME) route(); });
+start();
+</script>
+</body>
+</html>

@@ -1,0 +1,284 @@
+// Market Game: сайт marketgame.biz с ИИ-консультантом и портал
+// staff.marketgame.biz для владельца. Один процесс Node, перед ним Caddy (HTTPS).
+//
+//   marketgame.biz        → app/site   + /api/chat, /api/lead, /api/config
+//   staff.marketgame.biz  → app/portal + /api/portal/*
+
+import crypto from 'node:crypto';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ROOT, loadEnv, config } from './lib/env.js';
+import { openDb, getSetting } from './lib/db.js';
+import { HttpError, readJson, send, cookies, cookie, clientIp, serveStatic, rateLimiter } from './lib/http.js';
+import { createBot } from './lib/telegram.js';
+import { createAuth, SESSION_COOKIE } from './lib/auth.js';
+import { createLeads, STATUSES, LOST_REASONS } from './lib/leads.js';
+import { createExpenses } from './lib/expenses.js';
+import { createConsultant, PROCESSES, quote } from './lib/consultant.js';
+import { createSetup } from './lib/setup.js';
+
+const SITE_DIR = path.join(ROOT, 'site');
+const PORTAL_DIR = path.join(ROOT, 'portal');
+
+const SECURITY_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'x-frame-options': 'DENY',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+  'content-security-policy': [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'none'",
+    "form-action 'self'"
+  ].join('; ')
+};
+
+export function createApp({ cfg, db, bot, log = console, consultantClient, setupChecks, onSetupSaved } = {}) {
+  const auth = createAuth({ db, bot, secret: cfg.sessionSecret });
+  const leads = createLeads({ db, bot, staffUrl: cfg.staffUrl });
+  const expenses = createExpenses({ db, bot, timeZone: cfg.timeZone, staffUrl: cfg.staffUrl, log });
+  const consultant = createConsultant({
+    db, leads, apiKey: process.env.ANTHROPIC_API_KEY, model: cfg.model, dailyChats: cfg.dailyChats, log, client: consultantClient
+  });
+
+  const setup = createSetup({
+    cfg, db, auth, envFile: cfg.envFile, sessionToken: (req) => cookies(req)[SESSION_COOKIE],
+    ...(setupChecks ? { checks: setupChecks } : {}), onSaved: onSetupSaved
+  });
+
+  const chatLimit = rateLimiter(20, 60_000);
+  const setupLimit = rateLimiter(10, 600_000);
+  const leadLimit = rateLimiter(5, 3600_000);
+  const codeLimit = rateLimiter(5, 600_000);
+  const loginLimit = rateLimiter(10, 600_000);
+
+  const isStaffHost = (req) => (req.headers.host || '').toLowerCase().startsWith('staff.');
+
+  // Запросы, меняющие данные, принимаем только со своего сайта
+  function sameOrigin(req) {
+    const origin = req.headers.origin;
+    if (!origin) return true;
+    try { return new URL(origin).host === req.headers.host; } catch { return false; }
+  }
+
+  // ---------- сайт ----------
+  async function siteApi(req, res, url) {
+    const ip = clientIp(req);
+    if (url.pathname === '/api/config' && req.method === 'GET') {
+      return send(res, 200, { ai: consultant.enabled(), processes: PROCESSES });
+    }
+    if (url.pathname === '/api/health' && req.method === 'GET') {
+      return send(res, 200, { ok: true, ai: consultant.enabled(), bot: bot.enabled, linked: bot.linked() });
+    }
+    if (url.pathname !== '/api/chat' && url.pathname !== '/api/lead') throw new HttpError(404, 'not_found');
+    if (req.method !== 'POST') throw new HttpError(405, 'method');
+    if (!sameOrigin(req)) throw new HttpError(403, 'origin');
+
+    if (url.pathname === '/api/chat') {
+      if (!chatLimit(ip)) throw new HttpError(429, 'slow_down', 'Слишком часто. Подождите минуту');
+      const body = await readJson(req);
+      const out = await consultant.reply({
+        chatId: typeof body.chatId === 'string' ? body.chatId.slice(0, 40) : null,
+        text: body.text, ip, page: body.page, utm: body.utm, context: body.context
+      });
+      return send(res, 200, out);
+    }
+
+    if (url.pathname === '/api/lead') {
+      const body = await readJson(req);
+      // Ловушки для ботов: скрытое поле и слишком быстрая отправка
+      if (body.website || (Number(body.elapsed) > 0 && Number(body.elapsed) < 2000)) return send(res, 200, { ok: true });
+      if (!leadLimit(ip)) throw new HttpError(429, 'slow_down', 'Слишком много заявок. Попробуйте позже');
+      const keys = (Array.isArray(body.processes) ? body.processes : []).filter((k) => PROCESSES[k]);
+      try {
+        const id = await leads.create({
+          name: body.name, via: body.via, contact: body.contact, comment: body.comment,
+          processes: keys.map((k) => PROCESSES[k].ru), quote: keys.length ? quote(keys) : null,
+          chatId: typeof body.chatId === 'string' ? body.chatId.slice(0, 40) : null,
+          source: 'form'
+        });
+        return send(res, 200, { ok: true, leadId: id });
+      } catch (err) {
+        throw new HttpError(400, 'bad_lead', 'Укажите имя и контакт');
+      }
+    }
+    throw new HttpError(404, 'not_found');
+  }
+
+  // ---------- портал ----------
+  async function portalApi(req, res, url) {
+    const ip = clientIp(req);
+    const p = url.pathname.slice('/api/portal'.length);
+    if (req.method === 'POST' && !sameOrigin(req)) throw new HttpError(403, 'origin');
+
+    if (p === '/login/code' && req.method === 'POST') {
+      if (!codeLimit(ip)) throw new HttpError(429, 'slow_down', 'Слишком часто. Подождите');
+      await auth.requestCode();
+      return send(res, 200, { ok: true });
+    }
+    if (p === '/login' && req.method === 'POST') {
+      if (!loginLimit(ip)) throw new HttpError(429, 'slow_down', 'Слишком много попыток. Подождите');
+      const body = await readJson(req, 1024);
+      const { token, maxAge } = auth.verify(body.code);
+      return send(res, 200, { ok: true }, { 'set-cookie': cookie(SESSION_COOKIE, token, { maxAge, secure: cfg.secureCookies }) });
+    }
+    if (p === '/logout' && req.method === 'POST') {
+      auth.logout(cookies(req)[SESSION_COOKIE]);
+      return send(res, 200, { ok: true }, { 'set-cookie': cookie(SESSION_COOKIE, '', { maxAge: 0, secure: cfg.secureCookies }) });
+    }
+    if ((p === '/setup/status' || p === '/setup/save') && req.method === 'POST') {
+      if (!setupLimit(ip)) throw new HttpError(429, 'slow_down', 'Слишком много попыток. Подождите 10 минут');
+      const body = await readJson(req, 4096);
+      if (p === '/setup/status') return send(res, 200, setup.status(req, body.code));
+      return send(res, 200, await setup.save(req, body));
+    }
+    if (p === '/status' && req.method === 'GET') {
+      // Без входа: чтобы экран входа мог сказать, привязан ли бот
+      return send(res, 200, { botEnabled: bot.enabled, botLinked: bot.linked(), authed: auth.check(cookies(req)[SESSION_COOKIE]) });
+    }
+
+    if (!auth.check(cookies(req)[SESSION_COOKIE])) throw new HttpError(401, 'login', 'Нужно войти');
+
+    if (p === '/me' && req.method === 'GET') {
+      return send(res, 200, {
+        owner: getSetting(db, 'owner_name') || 'Владелец',
+        botLinked: bot.linked(), ai: consultant.enabled(), model: cfg.model,
+        statuses: STATUSES, lostReasons: LOST_REASONS, processes: PROCESSES
+      });
+    }
+    if (p === '/leads' && req.method === 'GET') return send(res, 200, { leads: leads.all() });
+
+    let m = p.match(/^\/leads\/(\d+)$/);
+    if (m && req.method === 'GET') {
+      const lead = leads.one(Number(m[1]));
+      if (!lead) throw new HttpError(404, 'not_found');
+      return send(res, 200, { lead });
+    }
+    m = p.match(/^\/leads\/(\d+)\/(status|notes)$/);
+    if (m && req.method === 'POST') {
+      const body = await readJson(req);
+      try {
+        if (m[2] === 'status' && !leads.setStatus(Number(m[1]), body.status, body.reason)) throw new HttpError(404, 'not_found');
+        if (m[2] === 'notes') leads.addNote(Number(m[1]), body.text);
+      } catch (err) {
+        if (err instanceof HttpError) throw err;
+        throw new HttpError(400, 'bad_request', err.message);
+      }
+      return send(res, 200, { lead: leads.one(Number(m[1])) });
+    }
+
+    if (p === '/chats' && req.method === 'GET') {
+      const rows = db.prepare('select id, created_at, updated_at, turns, lead_id, page, transcript from chats order by updated_at desc limit 100').all();
+      return send(res, 200, {
+        chats: rows.map((r) => {
+          const t = JSON.parse(r.transcript || '[]');
+          const first = t.find((x) => x.who === 'client');
+          return { id: r.id, created_at: r.created_at, updated_at: r.updated_at, turns: r.turns, lead_id: r.lead_id, page: r.page, first: first ? first.text.slice(0, 140) : '' };
+        })
+      });
+    }
+    m = p.match(/^\/chats\/([\w-]{8,40})$/);
+    if (m && req.method === 'GET') {
+      const r = db.prepare('select id, created_at, turns, lead_id, transcript, map from chats where id = ?').get(m[1]);
+      if (!r) throw new HttpError(404, 'not_found');
+      return send(res, 200, { chat: { ...r, transcript: JSON.parse(r.transcript || '[]'), map: JSON.parse(r.map || '{}') } });
+    }
+
+    if (p === '/expenses' && req.method === 'GET') {
+      return send(res, 200, { expenses: expenses.list(), monthly: expenses.monthlyTotals(), timeZone: cfg.timeZone });
+    }
+    if (p === '/expenses' && req.method === 'POST') {
+      const body = await readJson(req);
+      try { expenses.create(body); } catch (err) { throw new HttpError(400, 'bad_request', err.message); }
+      return send(res, 200, { expenses: expenses.list(), monthly: expenses.monthlyTotals() });
+    }
+    m = p.match(/^\/expenses\/(\d+)(?:\/(paid|archive))?$/);
+    if (m && req.method === 'POST') {
+      const id = Number(m[1]);
+      let ok;
+      try {
+        if (m[2] === 'paid') ok = expenses.markPaid(id);
+        else if (m[2] === 'archive') ok = expenses.archive(id);
+        else ok = expenses.update(id, await readJson(req));
+      } catch (err) { throw new HttpError(400, 'bad_request', err.message); }
+      if (!ok) throw new HttpError(404, 'not_found');
+      return send(res, 200, { expenses: expenses.list(), monthly: expenses.monthlyTotals() });
+    }
+    throw new HttpError(404, 'not_found');
+  }
+
+  async function handle(req, res) {
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+    const url = new URL(req.url, 'http://x');
+    const staff = isStaffHost(req);
+    try {
+      if (staff && url.pathname.startsWith('/api/portal/')) return await portalApi(req, res, url);
+      if (!staff && url.pathname.startsWith('/api/')) return await siteApi(req, res, url);
+      if (url.pathname.startsWith('/api/')) throw new HttpError(404, 'not_found');
+      if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method');
+      if (staff) res.setHeader('x-robots-tag', 'noindex, nofollow');
+      const dir = staff ? PORTAL_DIR : SITE_DIR;
+      if (staff && url.pathname === '/setup' && serveStatic(req, res, dir, '/setup.html')) return;
+      if (serveStatic(req, res, dir, url.pathname)) return;
+      // Портал — одна страница; на сайте неизвестный адрес ведёт на главную
+      if (staff || !path.extname(url.pathname)) {
+        if (serveStatic(req, res, dir, '/index.html')) return;
+      }
+      throw new HttpError(404, 'not_found');
+    } catch (err) {
+      const status = err instanceof HttpError ? err.status : 500;
+      if (status >= 500 && !(err instanceof HttpError)) log.error('[http]', req.method, url.pathname, err);
+      if (res.headersSent) { res.end(); return; }
+      send(res, status, { error: err.code || 'error', message: err instanceof HttpError ? err.message : 'Ошибка сервера' });
+    }
+  }
+
+  return { handle, auth, leads, expenses, consultant };
+}
+
+async function main() {
+  loadEnv();
+  const cfg = config();
+  const log = {
+    info: (...a) => console.log(...a),
+    warn: (...a) => console.warn(...a),
+    error: (...a) => console.error(...a)
+  };
+  if (!cfg.sessionSecret) {
+    cfg.sessionSecret = crypto.randomBytes(32).toString('hex');
+    log.warn('[app] SESSION_SECRET не задан — входы в портал сбросятся при перезапуске');
+  }
+  const db = openDb(cfg.dataDir);
+  const bot = createBot({ token: cfg.botToken, ownerCode: cfg.ownerCode, db, log });
+  cfg.envFile = path.join(ROOT, '.env');
+  // После сохранения ключей на /setup процесс выходит, systemd запускает его снова с новым .env
+  const app = createApp({ cfg, db, bot, log, onSetupSaved: () => setTimeout(() => process.exit(0), 700) });
+  app.expenses.seed(path.join(ROOT, 'content', 'expenses.seed.json'));
+
+  const server = http.createServer((req, res) => { app.handle(req, res); });
+  server.headersTimeout = 20_000;
+  server.requestTimeout = 120_000;
+  server.listen(cfg.port, '127.0.0.1', () => {
+    log.info(`[app] Market Game слушает 127.0.0.1:${cfg.port} · ИИ: ${app.consultant.enabled() ? 'есть ключ' : 'нет ключа'} · бот: ${bot.enabled ? (bot.linked() ? 'привязан' : 'ждёт /start') : 'нет токена'}`);
+  });
+  bot.start();
+  app.expenses.start();
+
+  const stop = () => {
+    log.info('[app] остановка');
+    bot.stop();
+    app.expenses.stop();
+    server.close(() => { db.close(); process.exit(0); });
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.on('SIGTERM', stop);
+  process.on('SIGINT', stop);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

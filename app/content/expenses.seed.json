@@ -1,0 +1,15 @@
+[
+  {
+    "category": "Сервер",
+    "vendor": "OVHcloud",
+    "item": "VPS-2 2027 · vps-02501f43.vps.ovh.ca · 4 vCore, 8 GB, 75 GB, Sydney",
+    "period": "monthly",
+    "amount": 12,
+    "currency": "USD",
+    "startedOn": "2026-12-07",
+    "nextPayment": "2027-01-07",
+    "autoRenew": true,
+    "remindDaysBefore": [3, 1],
+    "notes": "Без обязательств, автопродление. Автоматический бэкап Standard включён, снапшоты выключены."
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "name": "marketgame-app",
+  "private": true,
+  "type": "module",
+  "description": "marketgame.biz: сайт, ИИ-консультант и портал staff.marketgame.biz",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0"
+  }
+}

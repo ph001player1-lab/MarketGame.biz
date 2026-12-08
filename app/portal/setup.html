@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Настройка Market Game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F4F2EC,#121317);--ink:light-dark(#17171B,#EEECE6);--mute:light-dark(#5F5F69,#A6A6B0);--line:light-dark(#DAD6CB,#2D2E36);
+--card:light-dark(#FFFFFF,#1B1C22);--soft:light-dark(#EAE6DB,#1A1B21);--red:light-dark(#B5321C,#FF7A5C);--btn:#C23A24;--btn2:#A12E1B;--green:light-dark(#1C7A4A,#5FD69A)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #FF8A3D;outline-offset:2px}
+main{min-height:100svh;display:grid;place-items:center;padding:24px 16px}
+.box{width:min(520px,100%);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px}
+.logo{font-family:Unbounded,Manrope,sans-serif;font-weight:700;font-size:17px}
+.logo b{color:var(--btn)}
+h1{font-family:Unbounded,Manrope,sans-serif;font-size:21px;margin:14px 0 6px}
+p{margin:0 0 12px;color:var(--mute)}
+form{display:grid;gap:14px;margin-top:8px}
+label{display:grid;gap:5px;font-weight:800;font-size:14px}
+label small{font-weight:500;color:var(--mute)}
+.field{display:flex;gap:6px}
+input{flex:1;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font-family:ui-monospace,Menlo,monospace;font-size:14.5px}
+.eye{flex:none;border:1.5px solid var(--line);background:transparent;border-radius:10px;padding:0 12px;cursor:pointer;font-weight:700;font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 20px;border:2px solid var(--btn);background:var(--btn);color:#fff;font-weight:800;border-radius:10px;cursor:pointer;text-decoration:none}
+.btn:hover{background:var(--btn2);border-color:var(--btn2)}
+.btn:disabled{opacity:.5;cursor:default}
+.st{display:grid;gap:6px;margin:14px 0 4px;padding:12px 14px;background:var(--soft);border-radius:12px;font-weight:700;font-size:14.5px}
+.st span::before{content:'○ ';color:var(--mute)}
+.st span.ok::before{content:'✓ ';color:var(--green)}
+.err{color:var(--red);font-weight:700;margin:0;min-height:1.5em}
+.done{display:grid;gap:12px;margin-top:10px}
+.warn{color:var(--red)}
+ol{margin:0 0 6px;padding-left:20px;color:var(--mute)}
+ol b{color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+  <div class="box">
+    <div class="logo">Market <b>Game</b> · настройка сервера</div>
+    <h1>Ключи для бота и консультанта</h1>
+    <p>Значения сохраняются только на этом сервере, в файле <code>app/.env</code>. Пустое поле — оставить как есть.</p>
+    <div class="st" id="st" aria-live="polite"><span id="sTg">Telegram-бот</span><span id="sAi">Claude API</span><span id="sLink">Бот привязан к владельцу</span></div>
+
+    <form id="f" autocomplete="off">
+      <label id="codeL">Код установки <small>его напечатала команда установки в консоли сервера</small>
+        <div class="field"><input id="code" name="code" autocapitalize="characters" spellcheck="false"></div></label>
+      <label>Токен Telegram-бота <small>@BotFather → /newbot → строка вида 1234567890:AA…</small>
+        <div class="field"><input id="tg" type="password" spellcheck="false"><button class="eye" type="button" data-eye="tg">Показать</button></div></label>
+      <label>Ключ Claude API <small>platform.claude.com → API keys → начинается с sk-ant-</small>
+        <div class="field"><input id="ai" type="password" spellcheck="false"><button class="eye" type="button" data-eye="ai">Показать</button></div></label>
+      <button class="btn" type="submit" id="save">Проверить и сохранить</button>
+      <p class="err" id="err" role="alert"></p>
+    </form>
+
+    <div class="done" id="done" hidden>
+      <p id="doneText"></p>
+      <ol>
+        <li>Нажмите кнопку ниже — откроется ваш бот в Telegram.</li>
+        <li>Нажмите в нём <b>Start</b>. Бот ответит «Готово» — теперь заявки и коды входа будут приходить вам.</li>
+        <li>Откройте портал и войдите по коду из бота.</li>
+      </ol>
+      <a class="btn" id="tgLink" target="_blank" rel="noopener">Открыть бота в Telegram</a>
+      <a class="btn" href="/" style="background:transparent;color:var(--ink);border-color:var(--line)">Открыть портал</a>
+    </div>
+  </div>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const fromHash = new URLSearchParams(location.hash.slice(1)).get('code') || '';
+if (fromHash) { $('#code').value = fromHash; history.replaceState(null, '', '/setup'); }
+
+async function post(path, body) {
+  const res = await fetch('/api/portal' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || 'Ошибка ' + res.status);
+  return data;
+}
+function show(s) {
+  $('#sTg').classList.toggle('ok', s.telegram);
+  $('#sAi').classList.toggle('ok', s.claude);
+  $('#sLink').classList.toggle('ok', s.botLinked);
+  $('#sTg').textContent = 'Telegram-бот' + (s.botUsername ? ' @' + s.botUsername : '');
+  if (s.telegram && s.startLink && !s.botLinked) {
+    $('#done').hidden = false;
+    $('#tgLink').href = s.startLink;
+    $('#doneText').textContent = 'Осталось привязать бота к вам.';
+  }
+  if (s.botLinked && s.telegram && s.claude) {
+    $('#done').hidden = false; $('#tgLink').hidden = true;
+    $('#doneText').textContent = 'Всё настроено: бот привязан, консультант работает. Поля выше можно использовать, чтобы заменить ключ.';
+  }
+}
+async function refresh() {
+  try { show(await post('/setup/status', { code: $('#code').value })); } catch {}
+}
+for (const b of document.querySelectorAll('[data-eye]')) b.onclick = () => {
+  const i = $('#' + b.dataset.eye); const hide = i.type === 'text'; i.type = hide ? 'password' : 'text'; b.textContent = hide ? 'Показать' : 'Скрыть';
+};
+$('#f').onsubmit = async (e) => {
+  e.preventDefault();
+  $('#err').textContent = ''; $('#save').disabled = true; $('#save').textContent = 'Проверяю…';
+  try {
+    const r = await post('/setup/save', { code: $('#code').value, telegramToken: $('#tg').value, anthropicKey: $('#ai').value });
+    $('#tg').value = ''; $('#ai').value = '';
+    $('#save').textContent = 'Сохранено. Сервер перезапускается…';
+    if (r.warnings && r.warnings.length) $('#err').textContent = r.warnings.join(' ');
+    // Ждём, пока сервер поднимется с новыми ключами
+    for (let i = 0; i < 20; i += 1) {
+      await new Promise((res) => setTimeout(res, 1500));
+      try { const s = await post('/setup/status', { code: $('#code').value }); show(s); if (!r.restarting || i > 1) break; } catch {}
+    }
+  } catch (err) { $('#err').textContent = err.message; }
+  $('#save').disabled = false; $('#save').textContent = 'Проверить и сохранить';
+};
+refresh();
+setInterval(() => { if (!$('#done').hidden && !$('#sLink').classList.contains('ok')) refresh(); }, 4000);
+</script>
+</body>
+</html>

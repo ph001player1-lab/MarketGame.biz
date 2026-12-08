@@ -1,0 +1,1411 @@
+<title>Макет Market Game</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@500;700&family=Cormorant+SC:wght@600;700&family=Manrope:wght@400;500;600;700;800&family=Press+Start+2P&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: the site is a game you play before you buy; playful, but every number reads as real work
+   IDEA a business sim: the demo rental office on an island, staff walking, HUD with clock, cash and alerts, roles to play
+   PICTURE the isometric office scene itself, full width, with a side panel that is the screen of whoever you play
+   COLOUR page: paper and ink with Market Game red; game frame deep navy; each employee portal has its own world (pink pony, neon quest, strict paper, gothic crimson)
+   TYPE Unbounded + Manrope; portal styles add Comfortaa, Press Start 2P, Cormorant SC
+   LAYOUT laptop: role bar, scene left, role screen right; phone: role bar, scene you can pan, role screen under it */
+:root{color-scheme:light dark;
+--bg:light-dark(#F4F2EC,#121317);--ink:light-dark(#17171B,#EEECE6);--mute:light-dark(#575761,#A6A6B0);--line:light-dark(#DAD6CB,#2D2E36);--card:light-dark(#FFFFFF,#1B1C22);--soft:light-dark(#EAE6DB,#1A1B21);
+--red:light-dark(#B5321C,#FF7A5C);--btn:#C23A24;--btn2:#A12E1B;--green:light-dark(#1C7A4A,#5FD69A)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip;margin:0}
+h1,h2,h3{margin:0;letter-spacing:-.02em;line-height:1.1}
+h2{font-family:Unbounded,Manrope,sans-serif;font-size:clamp(26px,3.3vw,40px);font-weight:600;margin-bottom:14px}
+h3{font-size:18px;font-weight:800}
+p{margin:0 0 10px}
+button{font:inherit;color:inherit}
+.band{padding-block:clamp(44px,6vw,88px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin-inline:auto}
+.lede{font-size:clamp(17px,1.7vw,20px);color:var(--mute);max-width:62ch}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:11px 22px;border:2px solid var(--btn);background:var(--btn);color:#fff;font-weight:800;font-size:16px;border-radius:10px;cursor:pointer;text-decoration:none;text-align:center}
+.btn:hover{background:var(--btn2);border-color:var(--btn2)}
+.btn:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #FF8A3D;outline-offset:2px}
+.note{font-size:13.5px;color:var(--mute);background:var(--soft);text-align:center;padding:7px 16px;margin:0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:12px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.logo{font-family:Unbounded,Manrope,sans-serif;font-weight:700;font-size:18px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.logo b{color:var(--btn)}
+.nav{display:flex;gap:22px;font-weight:700;font-size:15px}
+.nav a{color:var(--ink);text-decoration:none}
+.top .btn{min-height:42px;padding:8px 16px;font-size:15px}
+@media(max-width:900px){.nav{display:none}}
+
+/* ---------- игра ---------- */
+.game{background:#0F1526;padding:10px max(1.6vw,10px) 14px;padding-left:max(1.6vw,10px,env(safe-area-inset-left,0px));padding-right:max(1.6vw,10px,env(safe-area-inset-right,0px))}
+.roles{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}
+.roles::-webkit-scrollbar{display:none}
+.roles__t{flex:none;color:#AEB6CC;font-size:14px;font-weight:700;white-space:nowrap;margin-right:4px}
+.rb{flex:none;min-height:40px;padding:7px 14px;border-radius:20px;border:1.5px solid #3A4460;background:#18203A;color:#E9ECF5;font-weight:800;font-size:14.5px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.rb i{width:10px;height:10px;border-radius:50%;background:var(--c,#888);display:inline-block}
+.rb[aria-pressed=true]{background:#FF8A3D;border-color:#FF8A3D;color:#141414}
+.rb--cta{margin-left:auto;background:var(--btn);border-color:var(--btn);color:#fff}
+.gm{display:grid;gap:10px}
+@media(min-width:1000px){.gm{grid-template-columns:minmax(0,1fr) 390px;height:clamp(600px,calc(100svh - 120px),780px)}}
+.sc{position:relative;border-radius:16px;overflow:hidden;background:#1D5E93;height:440px}
+@media(min-width:1000px){.sc{height:auto}}
+.stage{position:absolute;inset:0;overflow:auto;display:grid;scrollbar-width:none;cursor:grab;touch-action:pan-x pan-y}
+.stage::-webkit-scrollbar{display:none}
+.world{position:relative;margin:auto}
+.world svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.chg{cursor:pointer}
+.labs{position:absolute;inset:0;pointer-events:none}
+.lab{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;background:#fff;color:#17171B;border:1.5px solid #17171B;border-radius:7px;padding:2px 7px;font-size:12px;line-height:1.25;font-weight:800;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.lab span{display:block;font-weight:600;font-size:10.5px;color:#5B5B66}
+.lab--me{border-color:#FF8A3D;box-shadow:0 0 0 3px #FF8A3D}
+.lab--place{background:rgba(15,21,38,.82);color:#fff;border-color:transparent;font-size:11.5px;cursor:default}
+.say{position:absolute;transform:translate(-50%,-100%);max-width:200px;padding:6px 10px;border-radius:12px;font-size:12.5px;font-weight:700;line-height:1.3;white-space:normal;text-align:center;pointer-events:none;box-shadow:0 3px 0 rgba(0,0,0,.25);z-index:2}
+.say--pony{background:#FFE3F1;color:#7A1F55;border:2px solid #FF5FAE;font-family:Comfortaa,Manrope,sans-serif}
+.say--game{background:#120E2E;color:#36F1FF;border:2px solid #36F1FF;font-family:'Press Start 2P',monospace;font-size:8.5px;line-height:1.6;border-radius:0}
+.say--strict{background:#fff;color:#111;border:1.5px solid #111;border-radius:2px}
+.say--goth{background:#0D0B0E;color:#E9E1D3;border:1.5px solid #C0182F;font-family:'Cormorant SC',serif;font-size:14px;border-radius:2px}
+.say--owner{background:#1C2130;color:#fff;border:1.5px solid #FF8A3D}
+.say--you{background:#FFF7D6;color:#17171B;border:2px solid #F2C230}
+.mark{position:absolute;transform:translate(-50%,-100%);background:#C23A24;color:#fff;font-weight:800;font-size:12.5px;border-radius:8px;padding:4px 9px;white-space:nowrap;box-shadow:0 0 0 3px rgba(255,255,255,.85);pointer-events:none}
+.tops{position:absolute;top:8px;left:8px;right:8px;display:flex;flex-direction:column;gap:6px;z-index:3;pointer-events:none}
+.hud{display:flex;flex-wrap:wrap;gap:6px}
+.hud>span{background:rgba(12,16,30,.86);color:#fff;border-radius:10px;padding:5px 10px;display:flex;flex-direction:column;line-height:1.15}
+.hud small{font-size:10.5px;color:#AEB6CC;font-weight:700}
+.hud b{font-family:Unbounded,Manrope,sans-serif;font-size:14px;font-weight:600;white-space:nowrap}
+.hud .ok{color:#6FE0A6}
+.alerts{display:flex;flex-wrap:wrap;gap:6px;pointer-events:auto}
+@media(max-width:699px){.hud>span{padding:4px 8px}.hud b{font-size:12px}.hud small{font-size:9.5px}.alerts .al{font-size:11.5px;padding:5px 8px}.alerts .al small{display:none}.feed li{font-size:11.5px}}
+.al{background:#B92A1C;color:#fff;border:0;border-radius:9px;padding:6px 10px;font-size:12.5px;font-weight:800;cursor:pointer;text-align:left;max-width:100%}
+.al small{display:block;font-weight:600;color:#FFD9D2;font-size:11px}
+.feed{position:absolute;left:8px;bottom:8px;max-width:min(400px,calc(100% - 16px));list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;z-index:3;pointer-events:none}
+.feed li{background:rgba(12,16,30,.86);color:#fff;border-radius:9px;padding:5px 10px;font-size:12.5px;font-weight:600}
+.feed li b{color:#FFB27A;margin-right:6px}
+.hint{position:absolute;right:8px;bottom:8px;z-index:3;background:#FF8A3D;color:#141414;border-radius:10px;padding:6px 10px;font-size:12.5px;font-weight:800;pointer-events:none}
+@media(max-width:999px){.hint{display:none}.feed{max-width:calc(100% - 16px)}.feed li:nth-child(n+3){display:none}}
+
+/* ---------- панель роли и её стили ---------- */
+.panel{border-radius:16px;overflow:auto;padding:18px;background:var(--p-bg);color:var(--p-ink);font-size:15.5px;line-height:1.5}
+.th-start{--p-bg:#F4F2EC;--p-ink:#17171B;--p-card:#fff;--p-acc:#C23A24;--p-on:#fff;--p-mute:#5C5C66;--p-line:#DAD6CB}
+.th-phone{--p-bg:#E8E2D6;--p-ink:#17171B;--p-card:#fff;--p-acc:#1F8F5F;--p-on:#fff;--p-mute:#5C5C66;--p-line:#D2CABA}
+.th-owner{--p-bg:#12151E;--p-ink:#EEF0F5;--p-card:#1C2130;--p-acc:#FF8A3D;--p-on:#141414;--p-mute:#9AA3B5;--p-line:#2B3245}
+.th-pony{--p-bg:#FFE3F1;--p-ink:#5A2245;--p-card:#fff;--p-acc:#FF5FAE;--p-on:#fff;--p-mute:#9A5C80;--p-line:#FFB8DA;font-family:Comfortaa,Manrope,sans-serif}
+.th-game{--p-bg:#0E0B22;--p-ink:#E8F7FF;--p-card:#1A1540;--p-acc:#36F1FF;--p-on:#0E0B22;--p-mute:#A59EDC;--p-line:#3B3380}
+.th-strict{--p-bg:#FFFFFF;--p-ink:#111;--p-card:#fff;--p-acc:#111;--p-on:#fff;--p-mute:#555;--p-line:#111}
+.th-goth{--p-bg:#0D0B0E;--p-ink:#E9E1D3;--p-card:#18131A;--p-acc:#C0182F;--p-on:#fff;--p-mute:#A0948A;--p-line:#3A2A30}
+.panel h1{font-family:Unbounded,Manrope,sans-serif;font-size:clamp(24px,2.4vw,30px);font-weight:700;margin-bottom:10px}
+.panel h3{margin:16px 0 8px}
+.mut{color:var(--p-mute);font-size:14px}
+.pb{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:8px 14px;border:0;border-radius:10px;background:var(--p-acc);color:var(--p-on);font-weight:800;font-size:14.5px;cursor:pointer;text-align:center}
+.pb--ghost{background:transparent;color:var(--p-ink);box-shadow:inset 0 0 0 1.5px var(--p-ink)}
+.pb:disabled{opacity:.45;cursor:default}
+.pbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.card{background:var(--p-card);border:1.5px solid var(--p-line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.card b{display:block}
+.picks{display:grid;gap:8px;margin:14px 0}
+.picks button{display:block;text-align:left;background:#fff;border:2px solid #17171B;border-radius:14px;padding:12px 14px;cursor:pointer}
+.picks button:hover{background:#FFF1EC}
+.picks b{font-size:17px}
+.picks span{display:block;color:#5C5C66;font-size:14px}
+.ava{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--c)}
+.eh{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.eh b{font-size:18px;display:block}
+.eh span{font-size:13.5px;color:var(--p-mute)}
+.stl{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.stl button{min-height:34px;padding:4px 11px;border-radius:17px;border:1.5px solid var(--p-line);background:transparent;color:var(--p-ink);font-weight:700;font-size:13px;cursor:pointer}
+.stl button[aria-pressed=true]{background:var(--p-acc);border-color:var(--p-acc);color:var(--p-on)}
+.task{display:grid;gap:6px}
+.st{font-size:12.5px;font-weight:800;color:var(--p-acc)}
+.xp{height:10px;background:#2A2360;border:2px solid #36F1FF;margin:6px 0 2px}
+.xp i{display:block;height:100%;background:#FF2BD6}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:8px 0 12px}
+.split>div{border-radius:10px;padding:10px;font-size:13.5px;line-height:1.4}
+.split small{display:block;font-size:11px;font-weight:800;opacity:.75;margin-bottom:4px}
+.kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.kpi div{background:var(--p-card);border:1.5px solid var(--p-line);border-radius:10px;padding:8px 10px}
+.kpi small{display:block;font-size:11.5px;color:var(--p-mute);font-weight:700}
+.kpi b{font-family:Unbounded,Manrope,sans-serif;font-size:17px;font-weight:600;white-space:nowrap}
+.sel{width:100%;font:inherit;font-size:16px;padding:9px 10px;border-radius:10px;border:1.5px solid var(--p-line);background:var(--p-card);color:var(--p-ink)}
+.th-pony .card{border:2px dashed #FFB8DA;border-radius:22px}
+.th-pony h3{color:#E0408F}
+.th-game h3,.th-game .eh b,.th-game .pb,.th-game .st{font-family:'Press Start 2P',monospace;font-size:11px;letter-spacing:0;line-height:1.7}
+.th-game h3{color:#36F1FF}
+.th-game .card{border:2px solid #36F1FF;border-radius:0;box-shadow:4px 4px 0 #FF2BD6}
+.th-game .pb{border-radius:0;box-shadow:3px 3px 0 #FF2BD6}
+.th-strict .card{border:1px solid #111;border-radius:0}
+.th-strict h3{text-transform:none;border-bottom:2px solid #111;padding-bottom:4px}
+.th-strict .pb{border-radius:0}
+.th-goth h3,.th-goth .eh b{font-family:'Cormorant SC',serif;font-size:22px;font-weight:700;color:#D3203C;letter-spacing:.02em}
+.th-goth .card{border-radius:2px;border-color:#4A2F38}
+.th-goth .pb{border-radius:2px}
+.th-owner h3{color:#FF8A3D}
+.ph{background:#fff;border-radius:18px;border:2px solid #17171B;overflow:hidden;display:flex;flex-direction:column}
+.ph__top{background:#1F8F5F;color:#fff;padding:10px 14px}
+.ph__top b{display:block}
+.ph__top span{font-size:12.5px;opacity:.85}
+.steps{display:flex;gap:4px;padding:8px 10px;background:#F2EEE6;font-size:11.5px;font-weight:800;color:#8A8578}
+.steps span{flex:1;text-align:center;padding:3px 0;border-radius:6px;background:#E3DDD1}
+.steps .on{background:#1F8F5F;color:#fff}
+.plog{padding:12px;display:flex;flex-direction:column;gap:7px;background:#ECE5DA;min-height:220px}
+.m{max-width:88%;padding:8px 11px;border-radius:12px;font-size:14.5px;line-height:1.4;white-space:pre-line}
+.m--bot{background:#fff;align-self:flex-start;border-bottom-left-radius:3px}
+.m--me{background:#D7F5C9;align-self:flex-end;border-bottom-right-radius:3px}
+.m--typing{color:#8A8578;font-style:italic}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;background:#F7F4EE}
+.chip{min-height:38px;padding:6px 12px;border:1.5px solid #1F8F5F;border-radius:19px;background:#fff;color:#14603F;font-weight:800;font-size:14px;cursor:pointer}
+
+/* ---------- блоки под игрой ---------- */
+.four{display:grid;gap:10px;margin-top:24px}
+@media(min-width:700px){.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1100px){.four{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.four>div{border-radius:14px;padding:16px;font-size:15px;line-height:1.45}
+.four small{display:block;font-size:12px;font-weight:800;margin-bottom:6px;opacity:.8}
+.lv{display:grid;gap:12px;margin-top:24px;align-items:end}
+@media(min-width:1000px){.lv{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.lvl{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:0 18px 18px;display:flex;flex-direction:column}
+.lvl__step{height:var(--h);margin:0 -18px 14px;border-radius:12px 12px 0 0;background:color-mix(in srgb,var(--btn) var(--k),var(--card));display:flex;align-items:flex-end;padding:10px 18px}
+.lvl__step span{font-family:Unbounded,sans-serif;font-weight:700;font-size:26px;color:#fff;line-height:1}
+.lvl__has{color:var(--mute);font-size:15px;margin:6px 0 10px}
+.lvl__res{font-weight:800;font-size:15.5px;margin:0 0 14px}
+.lvl__price{margin:auto 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:14.5px;color:var(--mute)}
+.lvl__price b{font-size:19px;color:var(--ink);white-space:nowrap}
+@media(max-width:999px){.lvl__step{height:auto}}
+.draft{display:inline-block;font-size:13.5px;font-weight:800;color:var(--red);border:1.5px solid currentColor;border-radius:8px;padding:3px 9px;margin-top:6px}
+.route{list-style:none;margin:28px 0 0;padding:0;display:grid}
+.route li{position:relative;padding:0 0 22px 34px}
+.route li::before{content:"";position:absolute;left:6px;top:6px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:3px solid var(--btn)}
+.route li::after{content:"";position:absolute;left:12px;top:24px;bottom:0;width:3px;background:var(--btn)}
+.route li:last-child::after{display:none}
+.route p{color:var(--mute);font-size:15px;margin:4px 0 0}
+@media(min-width:1000px){.route{grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}.route li{padding:34px 0 0}.route li::before{left:0;top:0}.route li::after{left:20px;right:-14px;top:9px;bottom:auto;width:auto;height:3px}}
+.two{display:grid;gap:28px}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}}
+.ticks{list-style:none;margin:0;padding:0}
+.ticks li{padding:11px 0 11px 30px;border-bottom:1px solid var(--line);position:relative}
+.ticks li::before{content:"";position:absolute;left:3px;top:18px;width:12px;height:6px;border-left:2.5px solid var(--green);border-bottom:2.5px solid var(--green);transform:rotate(-45deg)}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;padding:14px 0;font-weight:800}
+details p{color:var(--mute);margin:0 0 16px}
+.final{background:var(--btn);color:#fff}
+.final .lede{color:#FFE9E3}
+.final .btn{background:#fff;color:var(--btn);border-color:#fff}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 24px;font-size:14.5px;color:var(--mute);border-top:1px solid var(--line)}
+
+/* ---------- консультант Market Game ---------- */
+.launch{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:5;box-shadow:0 6px 0 rgba(0,0,0,.2)}
+.bot{position:fixed;inset:0;z-index:10}
+.bot__veil{position:absolute;inset:0;background:rgba(10,10,14,.45)}
+.bot__panel{position:absolute;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--bg);display:flex;flex-direction:column;border-left:2px solid var(--ink);padding-bottom:env(safe-area-inset-bottom,0px)}
+.bot__head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top,0px));border-bottom:1.5px solid var(--line)}
+.bot__head b{display:block;font-size:16px}
+.bot__head span{font-size:13px;color:var(--green);font-weight:700}
+.x{width:44px;height:44px;border:0;background:transparent;color:inherit;font-size:28px;cursor:pointer;border-radius:10px}
+.map{padding:10px 16px 12px;border-bottom:1.5px solid var(--line);background:var(--soft)}
+.map__t{font-size:13.5px;font-weight:800;margin:0 0 8px}
+.map__t span{color:var(--mute);font-weight:600}
+.city{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px}
+.bld{text-align:center;font-size:12.5px;font-weight:700;color:var(--mute)}
+.bld svg{width:100%;height:40px;display:block}
+.bld path{fill:transparent;stroke:var(--line);stroke-width:2;stroke-dasharray:4 3}
+.bld[data-s=on] path{fill:var(--card);stroke:var(--ink);stroke-dasharray:none}
+.bld[data-s=ok] path{fill:color-mix(in srgb,var(--green) 20%,var(--card));stroke:var(--green);stroke-dasharray:none}
+.bld[data-s=red] path{fill:color-mix(in srgb,var(--btn) 22%,var(--card));stroke:var(--btn);stroke-dasharray:none}
+.bld[data-s=on],.bld[data-s=ok]{color:var(--ink)}
+.bld[data-s=red]{color:var(--red)}
+.map__hint{font-size:12.5px;color:var(--mute);margin:8px 0 0}
+.log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:88%;padding:10px 13px;border-radius:14px;font-size:15.5px;line-height:1.45;white-space:pre-line}
+.msg--bot{background:var(--card);border:1.5px solid var(--line);border-bottom-left-radius:4px;align-self:flex-start}
+.msg--me{background:var(--ink);color:var(--bg);border-bottom-right-radius:4px;align-self:flex-end}
+.msg--typing{color:var(--mute);font-style:italic}
+.bchips{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 10px}
+.bchip{min-height:40px;padding:7px 13px;border:1.5px solid var(--ink);border-radius:20px;background:var(--card);color:var(--ink);font-weight:700;font-size:14.5px;cursor:pointer}
+.bchip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.bchip--go{background:var(--btn);border-color:var(--btn);color:#fff}
+.bchip--go:disabled{opacity:.45;cursor:default}
+.send{display:flex;gap:8px;padding:10px 16px 14px;border-top:1.5px solid var(--line)}
+.send input,.cf input,.cf select{flex:1;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.send button{border:0;background:var(--btn);color:#fff;font-weight:800;border-radius:10px;padding:0 16px;cursor:pointer}
+.cf{display:grid;gap:8px;margin-top:8px;white-space:normal}
+.cf .btn{min-height:44px;font-size:15px}
+.cf__err{color:var(--red);font-weight:700;font-size:14px;margin:0}
+.pm{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:rgba(10,10,14,.55)}
+.pm__box{width:min(620px,100%);max-height:calc(100svh - 32px);overflow:auto;background:var(--bg);border:2px solid var(--ink);border-radius:16px}
+.pm__bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:700;border-radius:13px 13px 0 0}
+.pm__in{padding:18px}
+.pm__note{font-size:13.5px;background:var(--soft);border-radius:10px;padding:9px 12px;margin:0 0 14px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:8px;margin:14px 0}
+.kv div{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px}
+.kv dt{font-size:12.5px;color:var(--mute);font-weight:700}
+.kv dd{margin:2px 0 0;font-weight:700;font-size:15px}
+.zones{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.zones span{background:color-mix(in srgb,var(--btn) 16%,var(--card));color:var(--red);font-weight:800;font-size:13.5px;border-radius:8px;padding:4px 9px}
+.tr{font-size:14px;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;max-height:220px;overflow:auto}
+.tr p{margin:0 0 6px}
+.tag{font-size:12.5px;font-weight:800;border-radius:6px;padding:2px 7px;white-space:nowrap}
+.tag--new{background:var(--btn);color:#fff}
+.tag--work{background:color-mix(in srgb,var(--green) 22%,var(--card));color:var(--green)}
+
+/* ---------- первый экран: схема бизнеса ---------- */
+.hero{padding-block:clamp(28px,4vw,56px) clamp(40px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.hero__in{max-width:1240px;margin-inline:auto;display:grid;gap:clamp(24px,4vw,48px);align-items:center}
+@media(min-width:1000px){.hero__in{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}}
+/* на телефоне схема — сразу под заголовком, в первом экране */
+@media(max-width:999px){.hero__in{display:flex;flex-direction:column;gap:0}.hero__text{display:contents}.hero h1{order:1;margin-bottom:16px}.scheme{order:2}.hero__text>p{order:3;margin-top:22px}.hero .btns{order:4}.proof{order:5}}
+.hero h1{font-family:Unbounded,Manrope,sans-serif;font-size:clamp(28px,3.4vw,46px);font-weight:700;line-height:1.06}
+.hero__text>p{font-size:clamp(17px,1.5vw,19.5px);color:var(--mute);margin:18px 0 22px;max-width:46ch}
+.btn--line{background:transparent;color:var(--ink);border-color:var(--ink)}
+.btn--line:hover{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.proof{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:8px}
+.proof li{position:relative;padding-left:28px;font-weight:700;font-size:15.5px}
+.proof li::before{content:"";position:absolute;left:3px;top:8px;width:12px;height:6px;border-left:2.5px solid var(--green);border-bottom:2.5px solid var(--green);transform:rotate(-45deg)}
+.scheme{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:clamp(14px,2vw,22px);box-shadow:8px 8px 0 color-mix(in srgb,var(--ink) 12%,transparent)}
+.scheme__top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-bottom:12px}
+.seg2{display:inline-flex;border:2px solid var(--ink);border-radius:12px;overflow:hidden}
+.seg2 button{border:0;background:transparent;color:var(--ink);font-weight:800;font-size:14.5px;padding:8px 14px;min-height:42px;cursor:pointer}
+.seg2 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.cnt{margin:0;display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:700;color:var(--mute);line-height:1.25;max-width:270px}
+.cnt b{flex:none;font-family:Unbounded,Manrope,sans-serif;font-size:clamp(30px,3.2vw,40px);color:var(--red);line-height:1}
+.scheme[data-mode=ai] .cnt b{color:var(--green)}
+.boss{display:flex;justify-content:center;margin-bottom:10px;position:relative}
+.boss span{border:2px solid var(--ink);border-radius:10px;padding:5px 16px;font-weight:800;font-size:14px;background:var(--soft)}
+.depts{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:620px){.depts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.dept{display:flex;flex-direction:column;gap:6px;text-align:left;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:10px 12px;cursor:pointer;min-height:128px}
+.dept:hover{border-color:var(--ink)}
+.dept h3{font-size:15px;line-height:1.2}
+.ppl{display:flex;flex-wrap:wrap;gap:3px}
+.ppl svg{width:14px;height:18px;fill:var(--red)}
+.scheme[data-mode=ai] .ppl svg{fill:var(--ink)}
+.scheme[data-mode=ai] .ppl svg:not(:first-child){display:none}
+.dept__now,.dept__ai{font-size:12.5px;line-height:1.35;color:var(--mute);margin:0}
+.scheme[data-mode=now] .dept__ai,.scheme[data-mode=now] .ai,.scheme[data-mode=ai] .dept__now{display:none}
+.ai{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto}
+.ai span{font-size:11.5px;font-weight:800;color:#fff;background:var(--btn);border-radius:6px;padding:2px 7px}
+.scheme[data-mode=ai] .ai span{animation:pop .4s both}
+.scheme[data-mode=ai] .dept:nth-child(2) .ai span{animation-delay:.06s}
+.scheme[data-mode=ai] .dept:nth-child(3) .ai span{animation-delay:.12s}
+.scheme[data-mode=ai] .dept:nth-child(4) .ai span{animation-delay:.18s}
+.scheme[data-mode=ai] .dept:nth-child(5) .ai span{animation-delay:.24s}
+.scheme[data-mode=ai] .dept:nth-child(6) .ai span{animation-delay:.3s}
+@keyframes pop{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.scheme__note{font-size:12.5px;color:var(--mute);margin:12px 0 0}
+.pain .pains{display:grid;gap:12px;margin-top:22px}
+@media(min-width:800px){.pain .pains{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.pain .pains article{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:20px}
+.pain .pains p{color:var(--mute);font-size:15.5px;margin:6px 0 0}
+.answer{margin-top:14px;background:var(--ink);color:var(--bg);border-radius:14px;padding:18px 20px;font-size:16.5px}
+.answer b{color:#FF9B82}
+.procs{display:grid;gap:10px;margin-top:22px}
+.proc{display:grid;gap:10px 24px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:18px 20px;scroll-margin-top:16px;transition:box-shadow .3s}
+@media(min-width:860px){.proc{grid-template-columns:minmax(0,.7fr) minmax(0,.9fr) minmax(0,1.4fr)}}
+.proc.hit{box-shadow:0 0 0 3px var(--btn)}
+.proc__res{color:var(--green);font-weight:800;font-size:14.5px;margin:6px 0 0}
+.proc__lab{font-size:12.5px;font-weight:800;color:var(--red);margin:0 0 4px}
+.proc__lab--ai{color:var(--green)}
+.proc__now{color:var(--mute);font-size:15px;margin:0;text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--red) 60%,transparent)}
+.proc__who{font-weight:800;font-size:15.5px;margin:0 0 6px}
+.proc__do{margin:0;padding-left:18px;color:var(--mute);font-size:15px}
+.two--even{align-items:start}
+@media(min-width:900px){.two--even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.sched{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:12px}
+.sched li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:baseline}
+.sched span{font-family:Unbounded,Manrope,sans-serif;font-size:22px;font-weight:600;color:var(--red)}
+.sched p{color:var(--mute);font-size:15px;margin:2px 0 0}
+.chat{background:#E8E2D6;border:2px solid var(--ink);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px;color:#17171B}
+.chat__h{font-size:12.5px;font-weight:800;color:#6B6559;margin:0 0 4px}
+.b{max-width:86%;padding:9px 12px;border-radius:12px;font-size:15px;line-height:1.4;margin:0}
+.b--c{background:#fff;align-self:flex-start;border-bottom-left-radius:3px}
+.b--a{background:#D7F5C9;align-self:flex-end;border-bottom-right-radius:3px}
+.chat__f{font-size:13px;font-weight:800;color:#1C7A4A;margin:6px 0 0}
+.flowline{list-style:none;margin:24px 0 0;padding:0;display:grid;gap:10px}
+@media(min-width:900px){.flowline{grid-template-columns:repeat(6,minmax(0,1fr));gap:0}}
+.flowline li{position:relative;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:14px}
+@media(min-width:900px){.flowline li{border-radius:0;border-left-width:0;padding-right:22px}.flowline li:first-child{border-left-width:1.5px;border-radius:12px 0 0 12px}.flowline li:last-child{border-radius:0 12px 12px 0;background:var(--ink);color:var(--bg);border-color:var(--ink)}.flowline li:not(:last-child)::after{content:"";position:absolute;right:-9px;top:50%;width:16px;height:16px;margin-top:-8px;background:var(--card);border-top:1.5px solid var(--line);border-right:1.5px solid var(--line);transform:rotate(45deg);z-index:1}}
+.flowline li b{display:block;font-size:15.5px}
+.flowline li p{font-size:14px;color:var(--mute);margin:4px 0 0}
+.flowline li:last-child p{color:inherit;opacity:.8}
+.gamehead{background:#0F1526;color:#E9ECF5;padding-bottom:8px}
+.gamehead .lede{color:#AEB6CC}
+.prices{display:grid;gap:10px;margin-top:20px}
+@media(min-width:600px){.prices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1000px){.prices{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.price{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column}
+.price__v{margin:10px 0 0;color:var(--mute)}
+.price__v b{font-family:Unbounded,Manrope,sans-serif;font-size:26px;font-weight:600;color:var(--ink);margin-right:6px}
+.price__s{color:var(--mute);margin:2px 0 14px}
+.price .btn{margin-top:auto;align-self:flex-start;min-height:42px;padding:8px 16px;font-size:15px}
+.bonus{margin-top:14px;border:2px dashed var(--btn);border-radius:14px;padding:14px 16px}
+.panel .pt{font-family:Unbounded,Manrope,sans-serif;font-size:clamp(21px,2vw,26px);font-weight:700;margin:0 0 10px;line-height:1.15}
+@media(prefers-reduced-motion:reduce){.scheme[data-mode=ai] .ai span{animation:none}}
+
+/* ---------- блоки, которые играют сами ---------- */
+.play{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;color:var(--mute);border:1.5px dashed var(--line);border-radius:20px;padding:4px 11px;white-space:nowrap;line-height:1.3}
+.play i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--btn);animation:blink 1.2s infinite}
+.play--you{border-style:solid;color:var(--green)}
+.play--you i{background:var(--green);animation:none}
+.gamehead .play{color:#AEB6CC;border-color:#3A4460}
+@keyframes blink{50%{opacity:.25}}
+.bar-row{margin:14px 0 0}
+.autobar{height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:12px}
+.autobar i{display:block;height:100%;width:0;background:var(--btn)}
+.autobar.run i{animation:fill var(--ms,3s) linear forwards}
+.autobar.off{visibility:hidden}
+@keyframes fill{to{width:100%}}
+.scheme__foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:10px}
+.scheme__foot .scheme__note{margin:0}
+.proc{cursor:pointer}
+.proc.on{box-shadow:0 0 0 3px var(--btn)}
+.proc.on .proc__now{color:var(--red)}
+.proc.on .proc__do li{animation:pop .45s both}
+.proc.on .proc__do li:nth-child(2){animation-delay:.15s}
+.proc.on .proc__do li:nth-child(3){animation-delay:.3s}
+.proc.on .proc__do li:nth-child(4){animation-delay:.45s}
+.chat{min-height:420px}
+.chat__top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px}
+.chat__top .play{color:#6B6559;border-color:#B9B1A2}
+.chat__log{display:flex;flex-direction:column;gap:8px;flex:1}
+.b--t{color:#6B6559;font-style:italic;background:#fff;align-self:flex-start}
+.chat__ask{border-top:1px solid #CFC7B8;padding-top:10px;margin-top:4px}
+.chat__ask>span{display:block;font-size:12.5px;font-weight:800;color:#6B6559;margin-bottom:6px}
+.chips2{display:flex;flex-wrap:wrap;gap:6px}
+.chips2 button{min-height:38px;padding:6px 12px;border-radius:19px;border:1.5px solid #1C7A4A;background:#fff;color:#14603F;font-weight:800;font-size:14px;cursor:pointer}
+.chips2 button[aria-pressed=true]{background:#1C7A4A;color:#fff}
+.mk__brief{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:18px}
+.mk__brief>span:first-child{font-weight:800;font-size:14.5px}
+#mkBriefs button{border-color:var(--ink);color:var(--ink);background:var(--card)}
+#mkBriefs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.flowline li{cursor:pointer;transition:background .25s,color .25s}
+.flowline li.done b::after{content:" ✓";color:var(--green)}
+.flowline li.on{background:var(--btn)!important;color:#fff;border-color:var(--btn)!important}
+.flowline li.on p{color:#FFE9E3}
+@media(min-width:900px){.flowline li.on::after{background:var(--btn)!important;border-color:var(--btn)!important}}
+.mk__out{margin-top:12px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:16px 18px;min-height:96px}
+.mk__step{font-size:12.5px;font-weight:800;color:var(--red);margin:0 0 4px}
+.mk__text{font-size:17px;margin:0}
+.price{text-align:left;color:var(--ink);font:inherit;cursor:pointer;transition:border-color .2s,box-shadow .2s}
+.price[aria-pressed=true]{border-color:var(--btn);box-shadow:0 0 0 2px var(--btn)}
+.price__c{margin-top:auto;font-weight:800;font-size:14px;border-radius:9px;padding:7px 12px;align-self:flex-start;border:1.5px solid var(--ink)}
+.price[aria-pressed=true] .price__c{background:var(--btn);border-color:var(--btn);color:#fff}
+.price[aria-pressed=true] .price__off,.price[aria-pressed=false] .price__on{display:none}
+.total{position:sticky;bottom:10px;z-index:2;margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;background:var(--ink);color:var(--bg);border-radius:14px;padding:14px 18px}
+.total__sum{display:flex;flex-direction:column;flex:1 1 260px}
+.total__sum b{font-size:16px}
+.total__sum span{font-size:14px;opacity:.8}
+.total__bonus{margin:0;flex:1 1 260px;font-size:14px;font-weight:700}
+.total__bonus.open{color:#7DE3A8}
+.total .btn{background:#fff;color:var(--btn);border-color:#fff}
+@media(prefers-reduced-motion:reduce){.play i{animation:none}.proc.on .proc__do li{animation:none}}
+.stt{display:grid;grid-template-columns:repeat(auto-fit,minmax(5.6em,1fr));gap:6px;margin:0 0 6px}
+.stt span{background:var(--p-card);border:1.5px solid var(--p-line);border-radius:10px;padding:6px 8px;font-size:12px;color:var(--p-mute);font-weight:700}
+.stt b{display:block;font-family:Unbounded,Manrope,sans-serif;font-size:16px;color:var(--p-ink)}
+</style>
+
+<p class="note">Макет marketgame.biz для согласования. Схема — пример сервисной компании; демо-офис и цифры придуманы.</p>
+
+<header class="top">
+  <a class="logo" href="#">Market <b>Game</b></a>
+  <nav class="nav" aria-label="Разделы"><a href="#processes">Процессы</a><a href="#sales">ИИ-продажник</a><a href="#marketing">Контент-завод</a><a href="#game">Бонус: игра</a><a href="#prices">Цены</a><a href="#faq">Вопросы</a></nav>
+  <button class="btn" type="button" data-bot>Консультант</button>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="person" viewBox="0 0 16 20"><circle cx="8" cy="5" r="4"/><path d="M1 19.5C1 14 4 11 8 11s7 3 7 8.5Z"/></symbol></svg>
+
+<section class="hero" aria-labelledby="h1">
+  <div class="hero__in">
+    <div class="hero__text">
+      <h1 id="h1">Один сильный человек вместо отдела. Остальное делает ИИ.</h1>
+      <p>Автоматизируем маркетинг, продажи, бухгалтерию и другие процессы малого и среднего бизнеса. Вам больше не нужно искать штат — только одного толкового человека на каждый процесс.</p>
+      <div class="btns"><button class="btn" type="button" data-bot>Поговорить с консультантом</button><button class="btn btn--line" type="button" data-bot="map">Схема вашего бизнеса</button></div>
+      <ul class="proof"><li>ИИ-менеджер учит новый скрипт продаж за один день</li><li>Сотрудники работают в привычных WhatsApp и Telegram</li><li>Данные — на отдельном сервере вашего бизнеса</li></ul>
+    </div>
+    <div class="scheme" id="scheme" data-mode="now">
+      <div class="scheme__top">
+        <div class="seg2" role="group" aria-label="Схема бизнеса"><button type="button" data-mode="now" aria-pressed="true">Сейчас</button><button type="button" data-mode="ai" aria-pressed="false">С Market Game</button></div>
+        <p class="cnt"><b id="cnt">22</b><span id="cntT">офисных сотрудников нужно найти и удержать</span></p>
+      </div>
+      <div class="boss"><span>Владелец</span></div>
+      <div class="depts"><button class="dept" type="button" data-go="marketing"><h3>Маркетинг</h3><div class="ppl"><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg></div><p class="dept__now">Ищете: директор по маркетингу, ассистент, SMM-менеджер, таргетолог, копирайтер</p><p class="dept__ai">1 маркетолог ставит задачи и утверждает</p><div class="ai"><span>Контент-завод</span><span>ИИ-SMM</span><span>ИИ-таргетолог</span></div></button><button class="dept" type="button" data-go="sales"><h3>Продажи</h3><div class="ppl"><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg></div><p class="dept__now">Ищете: руководитель отдела продаж, 5 менеджеров, ночной оператор</p><p class="dept__ai">1 сильный продавец закрывает горячие сделки</p><div class="ai"><span>ИИ-менеджер 24/7</span></div></button><button class="dept" type="button" data-go="ops"><h3>Производство и сервис</h3><div class="ppl"><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg></div><p class="dept__now">Ищете: начальник, диспетчер, кладовщик</p><p class="dept__ai">1 руководитель. Мастера работают как раньше</p><div class="ai"><span>ИИ-диспетчер</span><span>Учёт по фото</span></div></button><button class="dept" type="button" data-go="finance"><h3>Бухгалтерия</h3><div class="ppl"><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg></div><p class="dept__now">Ищете: главный бухгалтер, бухгалтер, кассир</p><p class="dept__ai">1 бухгалтер проверяет и подтверждает</p><div class="ai"><span>Касса из чатов</span><span>Закрытие дня</span></div></button><button class="dept" type="button" data-go="logistics"><h3>Логистика</h3><div class="ppl"><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg></div><p class="dept__now">Ищете: логист, диспетчер доставки</p><p class="dept__ai">1 логист</p><div class="ai"><span>Маршруты</span><span>Статусы клиентам</span></div></button><button class="dept" type="button" data-go="hr"><h3>Персонал</h3><div class="ppl"><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#person"/></svg></div><p class="dept__now">Ищете: HR-менеджер, рекрутер</p><p class="dept__ai">1 HR — или сам владелец</p><div class="ai"><span>ИИ-рекрутер</span><span>Помощник новичка</span></div></button></div>
+      <div class="autobar" data-bar><i></i></div><div class="scheme__foot"><span class="play" data-play><i></i><span>Играет само — нажмите и попробуйте</span></span><p class="scheme__note">Пример сервисной компании. Нажмите на блок — покажем, что делает ИИ в этом процессе.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band pain" aria-labelledby="painT">
+  <div class="wrap">
+    <h2 id="painT">Главная боль — найти толковых людей</h2>
+    <div class="pains">
+      <article><h3>Ищете месяцами</h3><p>Сильный продажник или маркетолог нарасхват. Вакансия висит, а клиенты уходят к тем, кто ответил первым.</p></article>
+      <article><h3>Учите неделями</h3><p>Новый скрипт или новый прайс — и каждого менеджера переучиваете заново. Результат зависит от того, кто сегодня на смене.</p></article>
+      <article><h3>Уходят с клиентами</h3><p>Сотрудник ушёл — вместе с ним ушли переписки, контакты и опыт. И снова поиск.</p></article>
+    </div>
+    <div class="answer"><b>Наш ответ: один сильный человек на процесс и ИИ-команда вокруг него.</b> ИИ не болеет, работает круглосуточно, учит новый скрипт за день и не уходит к конкурентам с вашей базой. Человек ставит задачи и принимает решения.</div>
+  </div>
+</section>
+
+<section class="band" id="processes" style="background:var(--soft)" aria-labelledby="procT">
+  <div class="wrap">
+    <h2 id="procT">Что меняется в каждом процессе</h2>
+    <p class="lede">Те, кто работает руками — мастера, водители, повара, — остаются. ИИ забирает офисную рутину и объём.</p><div class="bar-row"><span class="play" data-play><i></i><span>Играет само — нажмите и попробуйте</span></span></div>
+    <div class="procs"><article class="proc" id="p-marketing"><div class="proc__h"><h3>Маркетинг</h3><p class="proc__res">Поток заявок без отдела маркетинга</p></div><div><p class="proc__lab">Сейчас ищете</p><p class="proc__now">Директор по маркетингу, ассистент, SMM-менеджер, таргетолог, копирайтер</p></div><div><p class="proc__lab proc__lab--ai">С Market Game</p><p class="proc__who">1 маркетолог ставит задачи и утверждает</p><ul class="proc__do"><li>Контент-завод: посты, сценарии роликов, тексты для сайта</li><li>ИИ-SMM публикует и отвечает в комментариях</li><li>ИИ-таргетолог запускает объявления и тесты</li><li>ИИ-маркетолог строит план и считает, откуда заявки</li></ul></div></article><article class="proc" id="p-sales"><div class="proc__h"><h3>Продажи</h3><p class="proc__res">Ни одного клиента без ответа</p></div><div><p class="proc__lab">Сейчас ищете</p><p class="proc__now">Руководитель отдела продаж, 5 менеджеров, ночной оператор</p></div><div><p class="proc__lab proc__lab--ai">С Market Game</p><p class="proc__who">1 сильный продавец закрывает горячие сделки</p><ul class="proc__do"><li>Отвечает в WhatsApp, Telegram и на сайте за секунды, днём и ночью</li><li>Ведёт по вашему скрипту, считает цену, дожимает</li><li>Новый скрипт учит за один день</li><li>Передаёт продавцу готовые сделки</li></ul></div></article><article class="proc" id="p-ops"><div class="proc__h"><h3>Производство и сервис</h3><p class="proc__res">Меньше ручного ввода и накладок</p></div><div><p class="proc__lab">Сейчас ищете</p><p class="proc__now">Начальник, диспетчер, кладовщик</p></div><div><p class="proc__lab proc__lab--ai">С Market Game</p><p class="proc__who">1 руководитель. Мастера работают как раньше</p><ul class="proc__do"><li>Заявки и расписание мастеров</li><li>Операции и документы по фото</li><li>Ресурсы, занятость и предупреждения о накладках</li></ul></div></article><article class="proc" id="p-finance"><div class="proc__h"><h3>Бухгалтерия</h3><p class="proc__res">Касса сходится, прибыль видна</p></div><div><p class="proc__lab">Сейчас ищете</p><p class="proc__now">Главный бухгалтер, бухгалтер, кассир</p></div><div><p class="proc__lab proc__lab--ai">С Market Game</p><p class="proc__who">1 бухгалтер проверяет и подтверждает</p><ul class="proc__do"><li>Наблюдатель раскладывает расходы и оплаты из рабочих чатов</li><li>Чеки и документы по фото</li><li>Закрытие дня и месяца, касса по валютам</li></ul></div></article><article class="proc" id="p-logistics"><div class="proc__h"><h3>Логистика</h3><p class="proc__res">Клиент знает, где его заказ</p></div><div><p class="proc__lab">Сейчас ищете</p><p class="proc__now">Логист, диспетчер доставки</p></div><div><p class="proc__lab proc__lab--ai">С Market Game</p><p class="proc__who">1 логист</p><ul class="proc__do"><li>Маршруты и графики доставок</li><li>Статусы клиентам в мессенджер</li><li>Контроль сроков и возвратов</li></ul></div></article><article class="proc" id="p-hr"><div class="proc__h"><h3>Персонал</h3><p class="proc__res">Ищете одного сильного, а не отдел</p></div><div><p class="proc__lab">Сейчас ищете</p><p class="proc__now">HR-менеджер, рекрутер</p></div><div><p class="proc__lab proc__lab--ai">С Market Game</p><p class="proc__who">1 HR — или сам владелец</p><ul class="proc__do"><li>ИИ-рекрутер отбирает кандидатов и проводит первое собеседование в чате</li><li>Помощник вводит новичка в работу за дни, а не недели</li><li>Портал каждому сотруднику — в его стиле</li></ul></div></article></div>
+  </div>
+</section>
+
+<section class="band" id="sales" aria-labelledby="salesT">
+  <div class="wrap two two--even">
+    <div>
+      <h2 id="salesT">ИИ-менеджер по продажам: новый скрипт за один день</h2>
+      <p class="lede">Сменили прайс или придумали новую акцию? Не нужно собирать отдел на тренинг.</p>
+      <ol class="sched">
+        <li><span>09:00</span><div><b>Загружаем материалы</b><p>Ваш скрипт, прайс, ответы на частые вопросы и примеры удачных диалогов.</p></div></li>
+        <li><span>13:00</span><div><b>Проверяем на тестовых диалогах</b><p>Вместе с вашим продавцом правим формулировки и сложные случаи.</p></div></li>
+        <li><span>18:00</span><div><b>ИИ-менеджер в работе</b><p>Отвечает клиентам круглосуточно, на их языке, по новому скрипту. Горячие сделки передаёт продавцу.</p></div></li>
+      </ol>
+    </div>
+    <div class="chat" id="chat">
+      <div class="chat__top"><p class="chat__h" id="chatH">Пример диалога</p><span class="play" data-play><i></i><span>Играет само — нажмите и попробуйте</span></span></div>
+      <div class="chat__log" id="chatLog" aria-live="polite"></div>
+      <p class="chat__f" id="chatF" hidden></p>
+      <div class="chat__ask"><span>Спросите ИИ-менеджера сами:</span><div class="chips2" id="chatAsk"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="marketing" style="background:var(--soft)" aria-labelledby="mkT">
+  <div class="wrap">
+    <h2 id="mkT">Контент-завод: один бриф — контент на неделю</h2>
+    <p class="lede">Маркетолог пишет короткий бриф, ИИ-команда делает остальное. Перед публикацией человек утверждает.</p>
+    <div class="mk__brief"><span>Бриф недели:</span><div class="chips2" id="mkBriefs"></div><span class="play" data-play><i></i><span>Играет само — нажмите и попробуйте</span></span></div>
+    <ol class="flowline" id="flow">
+      <li data-i="0"><b>Бриф</b><p>Маркетолог: что продаём на этой неделе и кому.</p></li>
+      <li data-i="1"><b>ИИ-маркетолог</b><p>План: темы, каналы, акции.</p></li>
+      <li data-i="2"><b>Контент-завод</b><p>Посты, сценарии роликов, тексты для сайта и рассылок.</p></li>
+      <li data-i="3"><b>ИИ-SMM</b><p>Публикует по графику и отвечает в комментариях.</p></li>
+      <li data-i="4"><b>ИИ-таргетолог</b><p>Объявления, тесты, перенос бюджета на лучшие.</p></li>
+      <li data-i="5"><b>Отчёт</b><p>Сколько заявок и почём — владельцу в Telegram.</p></li>
+    </ol>
+    <div class="mk__out" aria-live="polite"><p class="mk__step" id="mkStep"></p><p class="mk__text" id="mkText"></p></div>
+  </div>
+</section>
+
+<section class="band gamehead" aria-labelledby="gameT">
+  <div class="wrap">
+    <h2 id="gameT">Бонус: весь бизнес как игра</h2>
+    <p class="lede">Владелец видит компанию живой картой, а каждый сотрудник работает в портале своего стиля. Сыграйте в демо-офисе за клиента, сотрудников и владельца.</p><div class="bar-row"><span class="play" data-play><i></i><span>Играет само — нажмите и попробуйте</span></span></div>
+  </div>
+</section>
+
+<section class="game" id="game" aria-label="Демо-офис: сыграйте за любого">
+  <div class="roles" id="roles">
+    <span class="roles__t">Играть за:</span>
+    <button class="rb" type="button" data-view="client" style="--c:#F2C230"><i></i>Клиента</button>
+    <button class="rb" type="button" data-view="emp:mila" style="--c:#FF5FAE"><i></i>Милу</button>
+    <button class="rb" type="button" data-view="emp:tony" style="--c:#36F1FF"><i></i>Тони</button>
+    <button class="rb" type="button" data-view="emp:vera" style="--c:#F4F2EC"><i></i>Веру</button>
+    <button class="rb" type="button" data-view="emp:den" style="--c:#C0182F"><i></i>Дэна</button>
+    <button class="rb" type="button" data-view="owner" style="--c:#FF8A3D"><i></i>Владельца</button>
+    <button class="rb rb--cta" type="button" data-bot>Хочу так же</button>
+  </div>
+  <div class="gm">
+    <div class="sc">
+      <div class="stage" id="stage"><div class="world" id="world"><svg id="svg" aria-hidden="true"></svg><div class="labs" id="labs"></div></div></div>
+      <div class="tops"><div class="hud" id="hud"></div><div class="alerts" id="alerts"></div></div>
+      <ol class="feed" id="feed" aria-live="polite"></ol>
+      <p class="hint" id="hint">Нажмите на человека в офисе</p>
+    </div>
+    <aside class="panel th-start" id="panel" aria-live="polite"></aside>
+  </div>
+</section>
+
+<section class="band" id="idea" aria-labelledby="ideaT">
+  <div class="wrap">
+    <h2 id="ideaT">Портал под каждого: задача одна, стиль свой</h2>
+    <p class="lede">Владелец ставит задачу один раз и строго. Каждый сотрудник получает её в своём портале и в своём стиле — так, как ему удобно работать. Данные одни, а игра у каждого своя.</p>
+    <div class="four">
+      <div style="background:#1C2130;color:#EEF0F5"><small style="color:#FF8A3D">Владелец отправил</small>Задача № 41 · Тони · проверить тормоза Honda Click № 7 · срок 15:00</div>
+      <div style="background:#0E0B22;color:#36F1FF;font-family:'Press Start 2P',monospace;font-size:10px;line-height:1.8;box-shadow:4px 4px 0 #FF2BD6"><small style="font-family:Manrope,sans-serif;color:#A59EDC">Тони видит · игровой</small>НОВЫЙ КВЕСТ: ТОРМОЗА БАЙКА #7 · ТАЙМЕР 15:00 · +50 XP</div>
+      <div style="background:#FFE3F1;color:#5A2245;font-family:Comfortaa,sans-serif;border:2px dashed #FFB8DA"><small style="color:#E0408F;font-family:Manrope,sans-serif">Если бы Тони выбрал пони</small>Тони, привет! ♥ Пожалуйста, проверь тормоза у скутера № 7 до 15:00. Ты чудо ★</div>
+      <div style="background:#fff;color:#111;border:1px solid #111"><small>Строгий стиль</small>Поручение № 41. Проверить тормоза Honda Click № 7. Срок: 15:00.</div>
+      <div style="background:#0D0B0E;color:#E9E1D3;font-family:'Cormorant SC',serif;font-size:17px;border:1px solid #4A2F38"><small style="color:#D3203C;font-family:Manrope,sans-serif">Готика</small>Тормоза седьмого байка взывают к тебе. Ответь им до 15:00.</div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="prices" style="background:var(--soft)" aria-labelledby="prT">
+  <div class="wrap">
+    <h2 id="prT">Платите за процессы, которые отдаёте ИИ</h2>
+    <p class="lede">Запуск — разово, подписка — каждый месяц: сервер, бэкапы, обновления, расходы на ИИ и поддержка. Начать можно с одного процесса.</p>
+    <div class="bar-row"><span class="play" data-play><i></i><span>Играет само — нажмите и попробуйте</span></span></div>
+    <div class="prices" id="priceGrid"><button class="price" type="button" data-p="Продажи" data-a="600" data-m="90" aria-pressed="false"><h3>Продажи</h3><p class="price__v"><b>$600</b> запуск</p><p class="price__s">подписка $90 в месяц</p><span class="price__c"><span class="price__off">Добавить в набор</span><span class="price__on">В наборе</span></span></button><button class="price" type="button" data-p="Маркетинг" data-a="900" data-m="150" aria-pressed="false"><h3>Маркетинг</h3><p class="price__v"><b>$900</b> запуск</p><p class="price__s">подписка $150 в месяц</p><span class="price__c"><span class="price__off">Добавить в набор</span><span class="price__on">В наборе</span></span></button><button class="price" type="button" data-p="Производство и сервис" data-a="1200" data-m="120" aria-pressed="false"><h3>Производство и сервис</h3><p class="price__v"><b>$1,200</b> запуск</p><p class="price__s">подписка $120 в месяц</p><span class="price__c"><span class="price__off">Добавить в набор</span><span class="price__on">В наборе</span></span></button><button class="price" type="button" data-p="Бухгалтерия" data-a="1500" data-m="180" aria-pressed="false"><h3>Бухгалтерия</h3><p class="price__v"><b>$1,500</b> запуск</p><p class="price__s">подписка $180 в месяц</p><span class="price__c"><span class="price__off">Добавить в набор</span><span class="price__on">В наборе</span></span></button><button class="price" type="button" data-p="Логистика" data-a="900" data-m="90" aria-pressed="false"><h3>Логистика</h3><p class="price__v"><b>$900</b> запуск</p><p class="price__s">подписка $90 в месяц</p><span class="price__c"><span class="price__off">Добавить в набор</span><span class="price__on">В наборе</span></span></button><button class="price" type="button" data-p="Персонал" data-a="600" data-m="60" aria-pressed="false"><h3>Персонал</h3><p class="price__v"><b>$600</b> запуск</p><p class="price__s">подписка $60 в месяц</p><span class="price__c"><span class="price__off">Добавить в набор</span><span class="price__on">В наборе</span></span></button></div>
+    <div class="total" id="total" aria-live="polite">
+      <div class="total__sum"><b id="tSel">Выберите процессы</b><span id="tSum">Запуск и подписка посчитаются сами</span></div>
+      <p class="total__bonus" id="tBonus"></p>
+      <button class="btn" type="button" data-bot>Обсудить этот набор</button>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="howT">
+  <div class="wrap">
+    <h2 id="howT">Как мы работаем</h2>
+    <ol class="route">
+      <li><h3>Разговор</h3><p>30 минут, бесплатно. Можно начать с консультанта на сайте.</p></li>
+      <li><h3>Аудит</h3><p>Схема вашего бизнеса с красными зонами: где теряются заявки, деньги и люди.</p></li>
+      <li><h3>Макет</h3><p>Показываем, как будет, и вы говорите «да».</p></li>
+      <li><h3>Запуск по процессам</h3><p>Обычно начинаем с продаж: ИИ-менеджер учит ваш скрипт за день.</p></li>
+      <li><h3>Один человек на процесс</h3><p>Помогаем найти и ввести в работу того самого сильного сотрудника.</p></li>
+      <li><h3>Поддержка</h3><p>По подписке. Новые скрипты и акции — без тренингов.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band" id="trust" style="background:var(--soft)">
+  <div class="wrap two">
+    <div><h2>Данные под вашим контролем</h2><p class="lede">Безопасность — первый вопрос владельцев. Вот правила, по которым работает система.</p></div>
+    <ul class="ticks">
+      <li>Данные лежат на отдельном сервере. Бэкап раз в неделю приходит вам на почту.</li>
+      <li>Наблюдатель только читает рабочие чаты и ничего не пишет от имени сотрудников.</li>
+      <li>ИИ предлагает, человек подтверждает: деньги и документы.</li>
+      <li>Доступ по ролям. Ключи хранятся на сервере, не в коде.</li>
+      <li>Уйти можно в любой момент: данные выгружаются.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="faq">
+  <div class="wrap two">
+    <h2>Частые вопросы</h2>
+    <div>
+      <details><summary>Заменит ли ИИ моих сотрудников?</summary><p>ИИ забирает рутину и объём. Вам нужен один сильный человек на процесс: он ставит задачи ИИ и проверяет результат. Те, кто работает руками, остаются.</p></details>
+      <details><summary>Как быстро ИИ-менеджер выучит наш скрипт?</summary><p>За один день: загружаем скрипт, прайс и ответы на частые вопросы, проверяем на тестовых диалогах и запускаем.</p></details>
+      <details><summary>Что, если ИИ ошибётся?</summary><p>Деньги, документы и публикации ИИ только предлагает — подтверждает человек. Горячие сделки ведёт ваш продавец.</p></details>
+      <details><summary>Можно увидеть живой кейс?</summary><p>Да, по запросу: покажем работающий бизнес глазами клиента и глазами сотрудников. Попросите консультанта.</p></details>
+      <details><summary>Сколько стоит?</summary><p>Платите за каждый процесс: запуск разово и подписка в месяц. Продажи — от $600 за запуск и $90 в месяц. Точная цена — после аудита.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="band final" aria-labelledby="finT">
+  <div class="wrap">
+    <h2 id="finT">Найдите одного сильного. Остальное сделает ИИ.</h2>
+    <p class="lede">Консультант за пять минут соберёт схему вашего бизнеса и покажет, какие процессы можно отдать ИИ уже сейчас.</p>
+    <button class="btn" type="button" data-bot>Поговорить с консультантом</button>
+  </div>
+</section>
+
+<footer class="band foot" style="padding-block:24px">
+  <span><b style="color:var(--ink);font-family:Unbounded,sans-serif">Market Game</b> · автоматизация малого бизнеса</span>
+  <span>contact@marketgame.biz</span>
+</footer>
+
+<button class="btn launch" id="launch" type="button" data-bot hidden>Поговорить с консультантом</button>
+
+<div class="bot" id="bot" hidden>
+  <div class="bot__veil" data-close></div>
+  <aside class="bot__panel" role="dialog" aria-modal="true" aria-labelledby="botT">
+    <div class="bot__head"><div><b id="botT">Консультант Market Game</b><span>ИИ · отвечает сразу</span></div><button class="x" type="button" data-close aria-label="Закрыть">×</button></div>
+    <div class="map" aria-label="Схема вашего бизнеса"><p class="map__t" id="mapT">Схема вашего бизнеса</p><div class="city" id="city"></div><p class="map__hint" id="mapHint">Блоки появятся по ходу разговора.</p></div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="bchips" id="bchips"></div>
+    <form class="send" id="send"><input id="sendIn" placeholder="Напишите сообщение" autocomplete="off" aria-label="Сообщение"><button type="submit">Отправить</button></form>
+  </aside>
+</div>
+
+<div class="pm" id="pm" hidden role="dialog" aria-modal="true" aria-label="Карточка заявки в портале">
+  <div class="pm__box">
+    <div class="pm__bar"><span>staff.marketgame.biz · Заявки</span><button class="x" type="button" id="pmX" aria-label="Закрыть">×</button></div>
+    <div class="pm__in" id="pmIn"></div>
+  </div>
+</div>
+
+<script>
+{
+const $=(s)=>document.querySelector(s);
+const esc=(t)=>String(t).replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt=(n)=>n.toLocaleString('ru-RU').replace(/ /g,' ');
+const wait=(ms)=>new Promise((r)=>setTimeout(r,reduce?Math.min(ms,250):ms));
+
+/* ============ мир: изометрия ============ */
+const P=(x,y,z=0)=>[(x-y)*32,(x+y)*16-z];
+const pts=(a)=>a.map((p)=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+const poly=(a,f,e='')=>`<polygon points="${pts(a)}" fill="${f}" ${e}/>`;
+const quad=(x0,y0,x1,y1,f,z=0)=>poly([P(x0,y0,z),P(x1,y0,z),P(x1,y1,z),P(x0,y1,z)],f);
+const box=(x0,y0,x1,y1,h,t,l,r,z=0)=>poly([P(x0,y1,z),P(x1,y1,z),P(x1,y1,z+h),P(x0,y1,z+h)],l)+poly([P(x1,y0,z),P(x1,y1,z),P(x1,y1,z+h),P(x1,y0,z+h)],r)+poly([P(x0,y0,z+h),P(x1,y0,z+h),P(x1,y1,z+h),P(x0,y1,z+h)],t);
+const VB={x:-560,y:-80,w:1250,h:690};
+const objs=[];
+const add=(k,s)=>objs.push([k,s]);
+let seed=7;
+const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+
+function house(x,y,w,roof){
+  const h=24,a=P(x+w/2,y+w/2,h+20);
+  add(x+y+2*w,box(x,y,x+w,y+w,h,'#FBF7EF','#EFE7D7','#DCD1BC')+
+   poly([P(x,y+w,h),P(x+w,y+w,h),a],roof)+poly([P(x+w,y,h),P(x+w,y+w,h),a],roof,'opacity=".78"')+
+   poly([P(x+w*.4,y+w,0),P(x+w*.6,y+w,0),P(x+w*.6,y+w,13),P(x+w*.4,y+w,13)],'#8B6B4B')+
+   poly([P(x+w,y+w*.3,10),P(x+w,y+w*.6,10),P(x+w,y+w*.6,19),P(x+w,y+w*.3,19)],'#BFE3F2'));
+}
+function palm(x,y){
+  const [X,Y]=P(x,y);
+  let s=`<ellipse cx="${X+10}" cy="${Y+2}" rx="16" ry="6" fill="rgba(0,40,20,.18)"/><path d="M${X} ${Y}Q${X-6} ${Y-26} ${X+3} ${Y-52}" stroke="#9A7552" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+  for(let i=0;i<6;i++){const a=i*60+rnd()*20;s+=`<ellipse cx="${X+3}" cy="${Y-52}" rx="22" ry="6" fill="${i%2?'#2E9A55':'#26874A'}" transform="rotate(${a} ${X+3} ${Y-52}) translate(16 0)"/>`;}
+  add(x+y+.4,s);
+}
+const U=(a,b)=>[a*.894,a*.447-b];
+function scootSVG(col){
+  const p=(l)=>pts(l.map((q)=>U(q[0],q[1])));
+  return `<ellipse cx="0" cy="1" rx="13" ry="5" fill="rgba(0,0,0,.22)"/>`+
+   `<ellipse cx="${U(-8,0)[0]}" cy="${U(-8,0)[1]}" rx="4" ry="3.2" fill="#1C1C22"/><ellipse cx="${U(8,0)[0]}" cy="${U(8,0)[1]}" rx="4" ry="3.2" fill="#1C1C22"/>`+
+   `<polygon points="${p([[-11,3],[7,3],[7,6],[-11,9]])}" fill="${col}"/><polygon points="${p([[-11,6],[-2,6],[-2,11],[-11,11]])}" fill="${col}"/>`+
+   `<polygon points="${p([[-10,11],[-3,11],[-3,13],[-10,13]])}" fill="#222"/><polygon points="${p([[6,3],[9,3],[10,17],[7,17]])}" fill="${col}"/>`+
+   `<line x1="${U(6,17)[0]}" y1="${U(6,17)[1]}" x2="${U(12,17)[0]}" y2="${U(12,17)[1]}" stroke="#222" stroke-width="2.2" stroke-linecap="round"/>`;
+}
+function car(x,y,col){
+  add(x+y+2.2,box(x,y,x+1.5,y+.72,11,col,col,'rgba(0,0,0,.25)',3)+box(x+.35,y+.08,x+1.1,y+.64,9,'#2B3444','#BFE3F2','#9CC6D6',14)+
+   `<ellipse cx="${P(x+.3,y+.72)[0]}" cy="${P(x+.3,y+.72)[1]-3}" rx="5" ry="4" fill="#1C1C22"/><ellipse cx="${P(x+1.2,y+.72)[0]}" cy="${P(x+1.2,y+.72)[1]-3}" rx="5" ry="4" fill="#1C1C22"/>`);
+}
+function buildWorld(){
+  let g='';
+  g+=quad(-6,-6,26,22,'#1D5E93')+quad(-1.5,-1.5,21.6,17.8,'#2A7FB8');
+  g+=quad(-.1,-.1,20.4,16.4,'#EED9A8')+quad(.6,.6,19.7,15.7,'#7BC46A');
+  for(let i=0;i<40;i++){const x=1+rnd()*18,y=1+rnd()*14;const [X,Y]=P(x,y);g+=`<ellipse cx="${X}" cy="${Y}" rx="${6+rnd()*10}" ry="${3+rnd()*4}" fill="#6CB55D" opacity=".7"/>`;}
+  g+=quad(.6,8.6,19.7,10,'#4B4F5A')+quad(16.2,.6,17.6,15.7,'#4B4F5A');
+  const dash=(a,b)=>`<line x1="${P(...a)[0]}" y1="${P(...a)[1]}" x2="${P(...b)[0]}" y2="${P(...b)[1]}" stroke="#E8E4D8" stroke-width="2.5" stroke-dasharray="14 12"/>`;
+  g+=dash([.6,9.3],[16.2,9.3])+dash([17.6,9.3],[19.7,9.3])+dash([16.9,.6],[16.9,8.6])+dash([16.9,10],[16.9,15.7]);
+  g+=quad(2.4,10.8,15.6,13.95,'#5A5F6B');
+  for(let x=2.4;x<=15.7;x+=.78){g+=`<line x1="${P(x,10.95)[0]}" y1="${P(x,10.95)[1]}" x2="${P(x,11.85)[0]}" y2="${P(x,11.85)[1]}" stroke="#D9D6CC" stroke-width="1.4"/><line x1="${P(x,12.0)[0]}" y1="${P(x,12.0)[1]}" x2="${P(x,12.9)[0]}" y2="${P(x,12.9)[1]}" stroke="#D9D6CC" stroke-width="1.4"/>`;}
+  g+=quad(3,2,11,8,'#E2C08F');
+  for(let i=4;i<11;i++)g+=`<line x1="${P(i,2)[0]}" y1="${P(i,2)[1]}" x2="${P(i,8)[0]}" y2="${P(i,8)[1]}" stroke="#D4AE78" stroke-width="1"/>`;
+  for(let j=3;j<8;j++)g+=`<line x1="${P(3,j)[0]}" y1="${P(3,j)[1]}" x2="${P(11,j)[0]}" y2="${P(11,j)[1]}" stroke="#D4AE78" stroke-width="1"/>`;
+  g+=quad(11,2,15.6,7,'#C9CCD2')+quad(4.8,8,6.2,8.6,'#D8D2C4')+quad(12.4,7,13.6,8.6,'#B9BCC3');
+  /* стены офиса и сервиса */
+  add(1,box(3,1.82,11,2,46,'#F4EFE6','#F4EFE6','#DDD5C6'));
+  add(1.1,[3.5,5.6,7.6].map((a)=>poly([P(a,2,15),P(a+1.3,2,15),P(a+1.3,2,38),P(a,2,38)],'#BFE3F2')).join(''));
+  add(1,box(2.82,2,3,8,46,'#F4EFE6','#DDD5C6','#EDE6D8'));
+  add(1.1,[3.4,5.8].map((b)=>poly([P(3,b,15),P(3,b+1.4,15),P(3,b+1.4,38),P(3,b,38)],'#BFE3F2')).join(''));
+  add(1,box(11,1.82,15.6,2,40,'#E3E5EA','#E3E5EA','#C7CAD1'));
+  add(1.1,poly([P(11.6,2,26),P(15,2,26),P(15,2,36),P(11.6,2,36)],'#C23A24'));
+  add(9,box(15.6,2,15.78,7,40,'#E3E5EA','#C7CAD1','#B8BCC4'));
+  /* мебель */
+  add(6.6,box(3.4,2.4,4.6,2.9,12,'#fff','#E3DED3','#CFC8BA')+box(3.8,2.45,4.25,2.6,11,'#2A2D3A','#2A2D3A','#1F222C',12));
+  add(9.4,box(3,4.15,5.1,4.3,30,'rgba(190,230,245,.6)','rgba(170,220,240,.45)','rgba(150,200,225,.45)'));
+  add(7.2,box(4.95,2,5.1,4.3,30,'rgba(190,230,245,.6)','rgba(170,220,240,.45)','rgba(150,200,225,.45)'));
+  add(11.8,box(6.6,3,8.2,3.6,12,'#fff','#E3DED3','#CFC8BA')+box(7.2,3.05,7.7,3.2,11,'#2A2D3A','#2A2D3A','#1F222C',12));
+  add(12.6,box(6.6,5,7.8,5.6,12,'#fff','#E3DED3','#CFC8BA')+box(7,5.05,7.45,5.2,11,'#2A2D3A','#2A2D3A','#1F222C',12));
+  add(16,box(8.8,5.2,10.2,5.8,12,'#fff','#E3DED3','#CFC8BA')+box(9.3,5.25,9.8,5.4,11,'#2A2D3A','#2A2D3A','#1F222C',12));
+  let leds='';for(let i=0;i<5;i++)for(let j=0;j<3;j++){const [X,Y]=P(9.95+j*.22,2.75,12+i*7);leds+=`<rect x="${X}" y="${Y}" width="3" height="2" fill="${(i+j)%3?'#5FE08F':'#5AB8FF'}"/>`;}
+  add(12.9,box(9.8,2.15,10.6,2.75,50,'#3A3F52','#2A2E3D','#20232F')+leds);
+  add(12.6,box(4.2,6.05,6.6,6.5,16,'#fff','#E5E0D6','#CFC8BA')+box(5.6,6.1,5.9,6.3,7,'#2A2D3A','#2A2D3A','#1F222C',16));
+  add(9.4,box(3.05,4.8,3.2,6.3,17,'#278E85','#2FA59A','#278E85')+box(3.2,4.8,3.65,6.3,9,'#2FA59A','#278E85','#1F756D'));
+  /* кофейный уголок у задней стены */
+  add(12.1,box(8.3,2.1,9.5,2.6,14,'#fff','#E3DED3','#CFC8BA')+box(8.5,2.16,8.95,2.48,16,'#2A2D3A','#3A3F52','#20232F',14)+`<circle cx="${P(8.95,2.36,24)[0]-3}" cy="${P(8.95,2.36,24)[1]}" r="2.2" fill="#FF4D3A"/>`+box(9.1,2.2,9.3,2.4,5,'#fff','#F2EDE4','#DCD5C8',14)+box(9.12,2.22,9.28,2.38,1,'#6B3E1F','#6B3E1F','#6B3E1F',19));
+  /* курилка у входа: плитка, скамейка, пепельница */
+  add(.5,quad(8.45,8.02,10.45,8.58,'#C9C2B2'));
+  add(18.2,box(8.7,8.1,9.9,8.3,6,'#8B6B4B','#7A5C3F','#6A4F36'));
+  add(18.6,box(10.05,8.16,10.24,8.36,12,'#9AA0AA','#7E848E','#6B717B'));
+  add(18.2,box(10.5,7.3,10.8,7.6,8,'#C07A4C','#C07A4C','#A4653C')+`<ellipse cx="${P(10.65,7.45,22)[0]}" cy="${P(10.65,7.45,22)[1]}" rx="11" ry="8" fill="#2E9A55"/>`);
+  add(17.6,box(12.4,3,13.8,4,5,'#F2C230','#D9A91C','#BF9515'));
+  add(16.8,box(14.6,2.15,15.4,2.6,34,'#8A95A8','#6F7A8C','#5D6778'));
+  add(18,box(11.4,5.6,11.9,6,10,'#C23A24','#A92F1C','#8E2616'));
+  add(26.8,box(14.8,11.15,15.5,11.85,26,'#F4EFE6','#E3DBCB','#CFC5B2')+box(14.7,11.05,15.6,11.95,4,'#C23A24','#A12E1B','#8E2616',26));
+  /* скутеры на парковке */
+  const cols=['#C23A24','#2F6FB0','#F4F2EC','#1C1C22','#F2C230','#2FA59A'];
+  for(let r=0;r<2;r++)for(let i=0;i<16;i++){
+    const x=3.0+i*.78,y=r?12.45:11.4;
+    if(r===1&&(i===4||i===15))continue;
+    const [X,Y]=P(x,y);add(x+y,`<g transform="translate(${X} ${Y})">${scootSVG(cols[(i*3+r)%6])}</g>`);
+  }
+  add(17.1,`<g transform="translate(${P(13.1,3.5,5)[0]} ${P(13.1,3.5,5)[1]})">${scootSVG('#2F6FB0')}</g>`);
+  [3.2,5.2,7.2,9.2,11.2,13.2].forEach((x,i)=>car(x,13.3,['#2F6FB0','#F4F2EC','#C23A24','#1C1C22','#7A8796','#F2C230'][i]));
+  /* дома и пальмы */
+  house(.9,2.4,1.4,'#E0533D');house(.9,5.2,1.4,'#4E7FD0');house(.9,11.2,1.3,'#8E5BD0');
+  house(18.1,1.6,1.3,'#F08A3C');house(18.1,4.6,1.3,'#2FA59A');house(18.1,11.4,1.3,'#D04F7A');house(18.1,13.9,1.2,'#4E7FD0');
+  house(3.4,14.3,1.2,'#2FA59A');house(6.6,14.3,1.2,'#F08A3C');house(9.8,14.3,1.2,'#E0533D');house(13,14.3,1.2,'#8E5BD0');
+  [[2.2,7.6],[1.4,8.2],[6.2,1.1],[9.4,1.1],[13.2,.9],[15.9,7.8],[1.6,13.6],[15.8,14.4],[19.2,8.2],[19,10.6]].forEach((p)=>palm(p[0],p[1]));
+  objs.sort((a,b)=>a[0]-b[0]);
+  $('#svg').innerHTML=`<g>${g}${objs.map((o)=>o[1]).join('')}</g><g id="movers"></g><g id="chars"></g>`;
+  $('#svg').setAttribute('viewBox',`${VB.x} ${VB.y} ${VB.w} ${VB.h}`);
+}
+
+/* ============ персонажи ============ */
+const STYLE_NAME={pony:'Розовые пони',game:'Игровой',strict:'Строгий',goth:'Готика'};
+const STAFF={
+  boss:{name:'Алекс',dat:'Алексу',role:'владелец',style:'owner',home:[4,3.55],shirt:'#C23A24',hair:'#3A2A22',skin:'#E2B48F',pants:'#20232D',acc:'tie'},
+  mila:{name:'Мила',dat:'Миле',role:'менеджер',style:'pony',home:[7.4,4.25],shirt:'#FF5FAE',hair:'#6B3A1F',skin:'#F1C7A8',pants:'#3B3B4F',acc:'bow'},
+  tony:{name:'Тони',dat:'Тони',role:'механик',style:'game',home:[12.8,5.2],shirt:'#2F6FB0',hair:'#1E1E1E',skin:'#C98E6B',pants:'#2A2A2A',acc:'cap'},
+  vera:{name:'Вера',dat:'Вере',role:'бухгалтер',style:'strict',home:[9.5,6.45],shirt:'#E9E6DE',hair:'#B98A4E',skin:'#F3D2B8',pants:'#2B2B33',acc:'glasses'},
+  den:{name:'Дэн',dat:'Дэну',role:'выдача и возврат',style:'goth',home:[15.15,12.6],shirt:'#1A1A1F',hair:'#0B0B0E',skin:'#EADBCD',pants:'#121216',acc:'long'},
+  you:{name:'Вы',dat:'вам',role:'клиент',style:'you',home:[17,15.6],shirt:'#F2C230',hair:'#2B2018',skin:'#E8BE98',pants:'#2F6FB0',acc:'none',hidden:true}
+};
+const ORDER=['boss','mila','tony','vera','den','you'];
+function charSVG(c){
+  const acc={
+    tie:'<path d="M0 -30L-2.2 -24L0 -16L2.2 -24Z" fill="#17171B"/>',
+    bow:'<path d="M6 -44l5 -3v6zM6 -44l-1 -5 6 2z" fill="#FF2E93"/><path d="M6 -40Q12 -34 9 -26" stroke="'+c.hair+'" stroke-width="4" fill="none" stroke-linecap="round"/>',
+    cap:'<path d="M-7.5 -40Q0 -51 7.5 -40Z" fill="#C23A24"/><rect x="2" y="-41.5" width="9" height="3" rx="1.5" fill="#C23A24"/>',
+    glasses:'<circle cx="-2.7" cy="-37" r="2.4" fill="none" stroke="#222" stroke-width="1.3"/><circle cx="2.7" cy="-37" r="2.4" fill="none" stroke="#222" stroke-width="1.3"/>',
+    long:'<path d="M-7 -40Q-9 -30 -6 -24M7 -40Q9 -30 6 -24" stroke="'+c.hair+'" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="-2.5" cy="-36" r="1" fill="#C0182F"/>',
+    none:''
+  }[c.acc];
+  return `<ellipse cx="0" cy="0" rx="9" ry="4" fill="rgba(0,0,0,.28)"/>`+
+   `<rect x="-5" y="-14" width="4" height="14" rx="1.6" fill="${c.pants}"/><rect x="1" y="-14" width="4" height="14" rx="1.6" fill="${c.pants}"/>`+
+   `<rect x="-7.5" y="-31" width="15" height="19" rx="6" fill="${c.shirt}" stroke="rgba(0,0,0,.25)"/>`+
+   `<circle cx="0" cy="-37" r="7" fill="${c.skin}"/><path d="M-7.2 -38Q-7 -46.5 0 -46.5Q7 -46.5 7.2 -38Q4 -42.5 0 -42.5Q-4 -42.5 -7.2 -38Z" fill="${c.hair}"/>`+acc;
+}
+const C={};
+function makeChars(){
+  const g=$('#chars');
+  g.innerHTML=ORDER.map((id)=>`<g class="chg" id="c-${id}" data-who="${id}">${charSVG(STAFF[id])}</g>`).join('');
+  ORDER.forEach((id)=>{
+    const s=STAFF[id];
+    C[id]={id,x:s.home[0],y:s.home[1],path:[],done:null,hidden:!!s.hidden,el:$('#c-'+id),lab:null,say:null,sayT:0};
+    const lab=document.createElement('div');
+    lab.className='lab';lab.setAttribute('data-who',id);
+    lab.innerHTML=`${s.name}<span>${s.role}</span>`;
+    $('#labs').appendChild(lab);C[id].lab=lab;
+    const say=document.createElement('div');say.className='say';say.hidden=true;$('#labs').appendChild(say);C[id].say=say;
+  });
+}
+/* скутеры, которые ездят */
+const V={};
+function makeVehicles(){
+  const g=$('#movers');
+  [['mine',6.12,12.45,'#F2C230',false],['back',16.9,.6,'#7A5BD0',true]].forEach(([id,x,y,col,hid])=>{
+    g.insertAdjacentHTML('beforeend',`<g id="v-${id}">${scootSVG(col)}</g>`);
+    V[id]={x,y,path:[],done:null,hidden:hid,el:$('#v-'+id),home:[x,y]};
+  });
+}
+/* --- движение --- */
+function go(o,path,speed=2.6){
+  return new Promise((res)=>{
+    if(reduce){const l=path[path.length-1];o.x=l[0];o.y=l[1];o.path=[];res();return;}
+    o.path=path.slice();o.speed=speed;o.done=res;
+  });
+}
+const walk=(id,path)=>go(C[id],path);
+function say(id,text,ms=2200){
+  const c=C[id];c.say.textContent=text;c.say.className='say say--'+styleOf(id);c.say.hidden=false;c.sayT=performance.now()+(reduce?Math.max(ms,1800):ms);
+  return wait(ms);
+}
+let S0=1,lastOrder='';
+function toPx(X,Y){return [(X-VB.x)*S0,(Y-VB.y)*S0];}
+const marks={};
+function mark(key,text,x,y,z){
+  if(!text){if(marks[key]){marks[key].remove();delete marks[key];}return;}
+  if(!marks[key]){marks[key]=document.createElement('div');marks[key].className='mark';$('#labs').appendChild(marks[key]);}
+  marks[key].textContent=text;marks[key].dataset.p=[x,y,z].join(',');
+}
+function place(){
+  const now=performance.now();
+  const order=ORDER.slice().sort((a,b)=>(C[a].x+C[a].y)-(C[b].x+C[b].y));
+  order.forEach((id)=>{
+    const c=C[id];
+    const [X,Y]=P(c.x,c.y);
+    c.el.setAttribute('transform',`translate(${X.toFixed(1)} ${Y.toFixed(1)})`);
+    c.el.style.display=c.hidden?'none':'';
+    const [px,py]=toPx(X,Y-50);
+    c.lab.style.left=px+'px';c.lab.style.top=py+'px';c.lab.hidden=c.hidden;
+    c.lab.classList.toggle('lab--me',view==='emp:'+id||(view==='owner'&&id==='boss')||(view==='client'&&id==='you'));
+    if(!c.say.hidden&&now>c.sayT)c.say.hidden=true;
+    c.say.style.left=px+'px';c.say.style.top=(py-26)+'px';
+  });
+  const ok=order.join();if(ok!==lastOrder){lastOrder=ok;const g=$('#chars');order.forEach((id)=>g.appendChild(C[id].el));}
+  Object.values(V).forEach((v)=>{const [X,Y]=P(v.x,v.y);v.el.setAttribute('transform',`translate(${X.toFixed(1)} ${Y.toFixed(1)})`);v.el.style.display=v.hidden?'none':'';});
+  Object.values(marks).forEach((m)=>{const [x,y,z]=m.dataset.p.split(',').map(Number);const [X,Y]=P(x,y,z);const [px,py]=toPx(X,Y);m.style.left=px+'px';m.style.top=py+'px';});
+  places.forEach((p)=>{const [X,Y]=P(p[1],p[2],p[3]);const [px,py]=toPx(X,Y);p[4].style.left=px+'px';p[4].style.top=py+'px';});
+}
+const places=[['Демо-прокат',6.4,2,70],['Сервис',13.3,2,58],['Парковка',9.2,14.2,0],['Серверная',10.4,2.4,84],['Кофе',8.75,2.35,28],['Курилка',9.5,8.3,22]];
+function step(dt){
+  [...Object.values(C),...Object.values(V)].forEach((o)=>{
+    if(!o.path.length)return;
+    const [tx,ty]=o.path[0];const dx=tx-o.x,dy=ty-o.y,d=Math.hypot(dx,dy),s=o.speed*dt;
+    if(d<=s){o.x=tx;o.y=ty;o.path.shift();if(!o.path.length&&o.done){const f=o.done;o.done=null;f();}}
+    else{o.x+=dx/d*s;o.y+=dy/d*s;}
+  });
+}
+function fitStage(){
+  const st=$('#stage'),W=st.clientWidth,H=st.clientHeight;
+  const fit=Math.min(W/VB.w,H/VB.h);
+  /* на компьютере остров крупнее рамки: центр — офис, края можно подвинуть мышью */
+  S0=W<700?Math.max(fit,.6):Math.min(W/(VB.w*.8),H/VB.h);
+  const w=$('#world');w.style.width=VB.w*S0+'px';w.style.height=VB.h*S0+'px';
+  const [X,Y]=P(9,6.5);st.scrollLeft=(X-VB.x)*S0-W/2;st.scrollTop=(Y-VB.y)*S0-H/2;
+  place();
+}
+
+/* ============ состояние бизнеса ============ */
+const G={min:10*60,cash:48200,newReq:1,work:4,free:33,fleet:48,dayClosed:false,
+  alerts:[{id:'a19',t:'Не вернули вовремя: Honda ADV № 19',s:'аренда закончилась вчера в 18:00 · поручить Дэну',to:'den'},{id:'a129',t:'Заявка № 129: 3 ч без ответа',s:'клиент ждёт звонка · поручить Миле',to:'mila'}],
+  reqs:[{n:128,what:'Скутер на 3 дня',who:'Мила',st:'в работе'},{n:129,what:'Авто на 5 дней · ждёт звонка',who:'—',st:'новая'}],
+  tasks:[],nextTask:41,xp:{tony:320,mila:0,vera:0,den:0},events:[],tonyOil:false,denRet:false,milaCall:0};
+const STYLE={};ORDER.forEach((id)=>STYLE[id]=STAFF[id].style);
+const styleOf=(id)=>STYLE[id];
+const clock=()=>String(Math.floor(G.min/60)%24).padStart(2,'0')+':'+String(G.min%60).padStart(2,'0');
+function ev(text){G.events.push([clock(),text]);drawFeed();}
+function drawFeed(){$('#feed').innerHTML=G.events.slice(-4).map((e)=>`<li><b>${e[0]}</b>${esc(e[1])}</li>`).join('');}
+function hud(){
+  $('#hud').innerHTML=`<span><small>Демо-прокат</small><b id="clk">${clock()}</b></span><span><small>Касса сегодня</small><b class="${G.dayClosed?'ok':''}">${fmt(G.cash)} ฿${G.dayClosed?' ✓':''}</b></span><span><small>Заявки</small><b>${G.newReq} нов. · ${G.work} в работе</b></span><span><small>Техника в работе</small><b>${G.fleet-G.free} из ${G.fleet} · ${Math.round((G.fleet-G.free)/G.fleet*100)}%</b></span>`;
+  $('#alerts').innerHTML=G.alerts.map((a)=>`<button class="al" type="button" data-alert="${a.id}">${a.t}<small>${a.s}</small></button>`).join('');
+}
+
+/* ============ задачи: одна задача, разные стили ============ */
+const TASK={
+  mila:{plain:'Перезвонить клиенту по заявке № 129',due:'12:00',xp:30,alert:'a129',txt:{
+    pony:'Привет, Мила! ♥ Пожалуйста, перезвони клиенту по заявке № 129 — он ждёт. Успеешь до 12:00? Ты лучшая ★',
+    game:'КВЕСТ: ЗВОНОК КЛИЕНТУ #129 · ТАЙМЕР 12:00 · +30 XP',
+    strict:'Поручение № {n}. Перезвонить клиенту по заявке № 129. Срок: 12:00.',
+    goth:'Тишина затянулась. Клиент сто двадцать девять ждёт твоего голоса до 12:00.'}},
+  tony:{plain:'Проверить тормоза Honda Click № 7',due:'15:00',xp:50,txt:{
+    pony:'Тони, привет! ♥ Пожалуйста, проверь тормоза у скутера № 7 до 15:00. Ты чудо ★',
+    game:'КВЕСТ: ТОРМОЗА БАЙКА #7 · ТАЙМЕР 15:00 · +50 XP',
+    strict:'Поручение № {n}. Проверить тормоза Honda Click № 7. Срок: 15:00.',
+    goth:'Тормоза седьмого байка взывают к тебе. Ответь им до 15:00.'}},
+  vera:{plain:'Сверить кассу за вчера',due:'13:00',xp:40,txt:{
+    pony:'Верочка, привет! ♥ Пожалуйста, сверь кассу за вчера до 13:00. Обнимаю ★',
+    game:'КВЕСТ: СВЕРКА КАССЫ · ТАЙМЕР 13:00 · +40 XP',
+    strict:'Поручение № {n}. Сверить кассу за вчерашний день. Срок: 13:00.',
+    goth:'Цифры минувшего дня шепчут. Сведи их воедино до 13:00.'}},
+  den:{plain:'Забрать просроченный Honda ADV № 19',due:'21:00',xp:60,alert:'a19',txt:{
+    pony:'Дэн, привет! ♥ Пожалуйста, забери скутер № 19 у клиента — он задержал возврат. До 21:00, ладно? ★',
+    game:'КВЕСТ: ВЕРНУТЬ БАЙК #19 НА БАЗУ · ТАЙМЕР 21:00 · +60 XP',
+    strict:'Поручение № {n}. Забрать просроченный Honda ADV № 19 у клиента. Срок: 21:00.',
+    goth:'Скутер девятнадцать не вернулся. Ночь поручает тебе вернуть его до 21:00.'}}
+};
+const DONE={pony:'Готово! Ты супер ♥',game:'КВЕСТ ВЫПОЛНЕН',strict:'Исполнено.',goth:'Свершилось.'};
+const NEWQ={pony:'Новая задачка ♥',game:'НОВЫЙ КВЕСТ!',strict:'Новое поручение',goth:'Тебе знак…'};
+const txtFor=(t,st)=>TASK[t.to].txt[st].replace('{n}',t.n);
+const activeTask=(id)=>G.tasks.find((t)=>t.to===id&&t.st!=='done');
+let lastSent=null;
+function assign(to){
+  if(activeTask(to))return;
+  const t={n:G.nextTask++,to,st:'sent',at:clock()};
+  G.tasks.push(t);lastSent=t;
+  say('boss',`Задача № ${t.n} → ${STAFF[to].name}`,1800);
+  ev(`Задача № ${t.n} отправлена: ${STAFF[to].name}`);
+  setTimeout(()=>say(to,NEWQ[styleOf(to)],2200),500);
+  render();
+  const cmp=$('#cmp');if(cmp)cmp.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});
+  setTimeout(()=>{if(t.st==='sent'&&view!=='emp:'+to)take(t);},2800);
+}
+async function take(t){
+  if(t.st!=='sent')return;
+  t.st='work';render();
+  const id=t.to;C[id].rt=null;C[id].busy=true;
+  if(id==='mila'){await say('mila','Звоню по заявке № 129…',2400);G.reqs[1].st='в работе';G.reqs[1].who='Мила';G.reqs[1].what='Авто на 5 дней';G.newReq=Math.max(0,G.newReq-1);G.work++;await say('mila','Договорились ✓',1500);}
+  if(id==='vera'){await say('vera','Сверяю кассу…',2400);await say('vera','Сошлось ✓',1500);}
+  if(id==='tony'){await walk('tony',[[12.8,8.3],[9.25,9.3],[9.25,11.05]]);await say('tony','Проверяю тормоза…',2400);await say('tony','Тормоза ✓',1200);await walk('tony',[[9.25,9.3],[12.8,8.3],STAFF.tony.home]);}
+  if(id==='den'){await walk('den',[[16.9,12.6],[16.9,.7]]);C.den.hidden=true;await wait(1800);
+    const v=V.back;v.hidden=false;v.x=16.9;v.y=.7;C.den.hidden=false;C.den.x=16.9;C.den.y=.75;
+    await Promise.all([go(v,[[16.9,12.45],[14.7,12.45]],2.8),go(C.den,[[16.9,12.5],[14.75,12.5]],2.8)]);
+    G.free++;await walk('den',[STAFF.den.home]);}
+  C[id].busy=false;
+  t.st='done';t.end=clock();
+  G.xp[id]=(G.xp[id]||0)+TASK[id].xp;
+  if(TASK[id].alert)G.alerts=G.alerts.filter((a)=>a.id!==TASK[id].alert);
+  say(id,DONE[styleOf(id)],1800);
+  ev(`Задача № ${t.n} выполнена: ${STAFF[id].name}`);
+  render();hud();
+}
+
+/* ============ путь клиента ============ */
+const CL={chat:[['bot','Здравствуйте! Это Демо-прокат на острове. Чем помочь?']],opts:['Нужен скутер на завтра'],step:1,model:'',price:0,busy:false};
+function cpush(who,t){CL.chat.push([who,t]);if(view==='client')render();}
+async function cbot(t,opts){
+  CL.busy=true;CL.chat.push(['typing','печатает…']);if(view==='client')render();
+  await wait(650);
+  CL.chat.pop();CL.chat.push(['bot',t]);CL.opts=opts||[];CL.busy=false;if(view==='client')render();
+}
+async function cAct(o){
+  if(CL.busy)return;
+  CL.opts=[];cpush('me',o);
+  if(o==='Нужен скутер на завтра'){await cbot('Есть на завтра:\nHonda Click 125 — 250 ฿ в день\nYamaha NMAX — 350 ฿ в день\nНа сколько дней?',['Click на 3 дня','NMAX на 3 дня']);return;}
+  if(o==='Click на 3 дня'||o==='NMAX на 3 дня'){CL.model=o.startsWith('Click')?'Honda Click 125':'Yamaha NMAX';CL.price=o.startsWith('Click')?750:1050;
+    await cbot(`${CL.model} на 3 дня — ${fmt(CL.price)} ฿. Бронирую на завтра, 9:00?`,['Да, бронируйте']);return;}
+  if(o==='Да, бронируйте'){
+    CL.step=2;G.reqs.push({n:130,what:`${CL.model} · 3 дня`,who:'—',st:'новая',mine:true});G.newReq++;hud();
+    mark('req','№ 130 · это вы',5.4,6.2,64);ev(`Заявка № 130 из чата: ${CL.model}`);
+    await cbot('Заявка № 130 у менеджера. Подтвердим в течение часа.\nСмотрите в игру: ваша заявка уже над офисом.');
+    say('mila','Новая заявка № 130!',2000);
+    setTimeout(()=>{if(view!=='emp:mila')milaTake(130);},2600);
+    return;
+  }
+  if(o==='Приехать за скутером'){
+    CL.step=3;C.you.hidden=false;C.you.x=17;C.you.y=15.6;
+    C.mila.rt=null;C.mila.busy=true;
+    walk('mila',[[7.4,5.0],[5.4,5.5]]);
+    await walk('you',[[16.9,9.3],[5.5,9.3],[5.5,7.2]]);
+    say('mila','Паспорт, пожалуйста',1800);
+    await cbot('Вы на месте! Сфотографируйте паспорт — договор заполнится сам.',['Отправить фото паспорта']);return;
+  }
+  if(o==='Отправить фото паспорта'){
+    ev('Фото паспорта → договор № 0413 заполнен');await say('mila','Договор проверила ✓',1500);
+    await cbot(`Договор № 0413 готов. Оплата ${fmt(CL.price)} ฿ — наличными или переводом?`,['Наличными','Переводом']);return;
+  }
+  if(o==='Наличными'||o==='Переводом'){
+    G.cash+=CL.price;G.free--;G.work=Math.max(0,G.work-1);hud();ev(`Оплата ${fmt(CL.price)} ฿ · ${o==='Наличными'?'наличные':'перевод'}`);
+    const r=G.reqs.find((q)=>q.n===130);if(r){r.st='выдан';}
+    mark('req','');
+    await cbot('Спасибо! Ключи у вас. Хорошей дороги!');
+    CL.step=4;
+    walk('mila',[[5.6,5],[STAFF.mila.home[0],STAFF.mila.home[1]]]).then(()=>{C.mila.busy=false;});
+    await walk('you',[[5.5,9.3],[6.12,12.0]]);
+    const v=V.mine;
+    await Promise.all([go(v,[[6.12,9.35],[16.95,9.35],[16.95,.7]],3.2),go(C.you,[[6.12,9.4],[16.95,9.4],[16.95,.75]],3.2)]);
+    C.you.hidden=true;v.hidden=true;
+    ev('Клиент уехал на скутере');
+    await cbot('Вот и весь путь клиента: пара сообщений и две минуты у стойки.\nА Мила всё это время работала в своём портале. Посмотрите её сторону — или узнайте, как сделать так же у вас.',['Посмотреть сторону Милы','Хочу так же у себя','Пройти ещё раз']);
+    return;
+  }
+  if(o==='Посмотреть сторону Милы'){setView('emp:mila');return;}
+  if(o==='Хочу так же у себя'){openBot('');return;}
+  if(o==='Пройти ещё раз'){
+    const v=V.mine;v.hidden=false;v.x=v.home[0];v.y=v.home[1];G.free++;G.reqs=G.reqs.filter((q)=>q.n!==130);
+    CL.chat=[['bot','Здравствуйте! Это Демо-прокат на острове. Чем помочь?']];CL.opts=['Нужен скутер на завтра'];CL.step=1;hud();render();
+  }
+}
+function milaTake(n){
+  const r=G.reqs.find((q)=>q.n===n);if(!r||r.st!=='новая')return;
+  r.st='в работе';r.who='Мила';G.newReq=Math.max(0,G.newReq-1);G.work++;hud();
+  say('mila',styleOf('mila')==='game'?'ВЗЯЛА #'+n:styleOf('mila')==='goth'?'Беру. Тьма не ждёт.':styleOf('mila')==='strict'?'Принято в работу':'Беру! ♥',1800);
+  ev(`Мила взяла заявку № ${n}`);
+  if(n===130){mark('req','№ 130 · Мила взяла',5.4,6.2,64);cbot('Мила подтвердила бронь. Ждём вас завтра в 9:00!',['Приехать за скутером']);}
+  render();
+}
+
+/* ============ панель роли ============ */
+let view='start';
+const panel=$('#panel');
+function setView(v){
+  view=v;
+  document.querySelectorAll('.rb[data-view]').forEach((b)=>b.setAttribute('aria-pressed',b.getAttribute('data-view')===v?'true':'false'));
+  $('#hint').hidden=v!=='start';
+  render();place();
+  if(matchMedia('(max-width: 999px)').matches&&v!=='start')panel.scrollIntoView({behavior:reduce?'auto':'smooth',block:'nearest'});
+}
+function tasksBlock(id){
+  const list=G.tasks.filter((t)=>t.to===id);
+  const st=styleOf(id);
+  const title={pony:'Мои дела ♥',game:'КВЕСТЫ',strict:'Поручения',goth:'Деяния'}[st];
+  return `<h3>${title}</h3>`+(list.length?list.map((t)=>`<div class="card task"><span class="st">${t.st==='sent'?{pony:'новенькое',game:'НОВЫЙ',strict:'получено '+t.at,goth:'знак получен'}[st]:t.st==='work'?{pony:'делаю…',game:'В ПРОЦЕССЕ',strict:'в работе',goth:'вершится'}[st]:DONE[st]}</span>${esc(txtFor(t,st))}${t.st==='sent'?`<div class="pbs"><button class="pb" type="button" data-take="${t.n}">${{pony:'Беру ♥',game:'ПРИНЯТЬ',strict:'Принять',goth:'Принять'}[st]}</button></div>`:''}</div>`).join(''):`<p class="mut">${{pony:'Пока пусто — отдыхай ★',game:'НЕТ АКТИВНЫХ КВЕСТОВ',strict:'Поручений нет.',goth:'Покой. Пока.'}[st]} Задачу ставит владелец: переключитесь на него.</p>`);
+}
+function styleSwitch(id){
+  return `<p class="mut" style="margin:0 0 6px">Стиль портала — выбирает сам сотрудник:</p><div class="stl">${Object.keys(STYLE_NAME).map((k)=>`<button type="button" data-style="${k}" aria-pressed="${styleOf(id)===k}">${STYLE_NAME[k]}</button>`).join('')}</div>`;
+}
+function roleBlock(id){
+  const st=styleOf(id);
+  if(id==='mila'){
+    return `<h3>${{pony:'Заявочки',game:'ЗАЯВКИ',strict:'Заявки',goth:'Просьбы смертных'}[st]}</h3>`+G.reqs.map((r)=>`<div class="card"><b>№ ${r.n} · ${esc(r.what)}${r.mine?' (это вы)':''}</b><span class="mut">${r.st}${r.who!=='—'?' · '+r.who:''}</span>${r.st==='новая'&&r.n===130?`<div class="pbs"><button class="pb" type="button" data-req="130">Взять в работу</button></div>`:''}</div>`).join('')+
+     `<div class="pbs"><button class="pb pb--ghost" type="button" data-act="call">Звонок: новая бронь</button></div>`;
+  }
+  if(id==='tony'){
+    const lvl=Math.floor(G.xp.tony/100);
+    return `<h3>${{pony:'Мои скутеры',game:'ИНВЕНТАРЬ',strict:'Техника в сервисе',goth:'Железные души'}[st]}</h3>`+(st==='game'?`<div class="card"><span class="st">LVL ${lvl} · ${G.xp.tony} XP</span><div class="xp"><i style="width:${G.xp.tony%100}%"></i></div></div>`:'')+
+     `<div class="card"><b>Yamaha NMAX № 22 на подъёмнике</b><span class="mut">замена масла${G.tonyOil?' · готово':''}</span><div class="pbs"><button class="pb" type="button" data-act="oil"${G.tonyOil?' disabled':''}>${G.tonyOil?'Готово':'Ремонт готов'}</button></div></div>`;
+  }
+  if(id==='vera'){
+    return `<h3>${{pony:'Денежки за день',game:'ЛУТ ЗА ДЕНЬ',strict:'Касса за день',goth:'Золото дня'}[st]}</h3><div class="card"><b>${fmt(G.cash)} ฿</b><span class="mut">наличные, переводы и терминал — три источника${G.dayClosed?' · день закрыт, сошлось ✓':''}</span><div class="pbs"><button class="pb" type="button" data-act="close"${G.dayClosed?' disabled':''}>${G.dayClosed?'День закрыт':'Закрыть день'}</button></div></div>`;
+  }
+  if(id==='den'){
+    return `<h3>${{pony:'Возвратики',game:'ВОЗВРАТЫ',strict:'Возвраты сегодня',goth:'Возвращения'}[st]}</h3><div class="card"><b>Yamaha NMAX № 21 · сдаёт клиент</b><span class="mut">депозит 3 000 ฿${G.denRet?' · принят':''}</span><div class="pbs"><button class="pb" type="button" data-act="ret"${G.denRet?' disabled':''}>${G.denRet?'Принят':'Принять возврат'}</button></div></div>`;
+  }
+  return '';
+}
+function render(){
+  let h='',th='start';
+  if(view==='start'){
+    h=`<h2 class="pt">Демо-офис проката</h2><p>Так работает наш первый клиент: сайт, заявки, деньги и сотрудники на одной живой карте. Сыграйте за любого и посмотрите, что видит каждый.</p>
+    <div class="picks"><button type="button" data-view="client"><b>За клиента</b><span>Напишите в чат, забронируйте скутер и заберите его. Ваша заявка появится в игре.</span></button>
+    <button type="button" data-view="emp:mila"><b>За сотрудника</b><span>У каждого свой портал: пони, квесты, строгие поручения или готика.</span></button>
+    <button type="button" data-view="owner"><b>За владельца</b><span>Весь бизнес на одном экране. Поставьте задачу и посмотрите, как её получат.</span></button></div>
+    <p class="mut">Или нажмите на любого человека в офисе.</p><button class="pb" type="button" data-bot>Хочу так же — к консультанту</button>`;
+  }else if(view==='client'){
+    th='phone';
+    const steps=['Написать','Бронь','Приехать','Уехать'];
+    h=`<h3 style="margin-top:0">Вы — клиент проката</h3><p class="mut">Пишите как в WhatsApp и следите за сценой: там видно, что происходит в офисе.</p>
+    <div class="ph"><div class="ph__top"><b>Демо-прокат</b><span>бот · отвечает сразу, днём и ночью</span></div>
+    <div class="steps">${steps.map((s,i)=>`<span class="${i+1<=CL.step?'on':''}">${s}</span>`).join('')}</div>
+    <div class="plog" id="plog">${CL.chat.map(([w,t])=>`<div class="m m--${w}">${esc(t)}</div>`).join('')}</div>
+    <div class="chips">${CL.opts.map((o)=>`<button class="chip" type="button" data-c="${esc(o)}">${esc(o)}</button>`).join('')||'<span class="mut">…</span>'}</div></div>`;
+  }else if(view==='owner'){
+    th='owner';
+    const t=lastSent;
+    h=`<div class="eh"><span class="ava" style="--c:#C23A24">А</span><div><b>Алекс · владелец</b><span>Командный центр · видит всё строго и цифрами</span></div></div>
+    <div class="kpi"><div><small>Касса сегодня</small><b>${fmt(G.cash)} ฿</b></div><div><small>Техника в работе</small><b>${G.fleet-G.free} из ${G.fleet}</b></div><div><small>Заявки</small><b>${G.newReq} / ${G.work}</b></div><div><small>Тревоги</small><b>${G.alerts.length}</b></div></div>
+    <h3>Заявки по статусам</h3><div class="stt">${[['новые',G.newReq],['в работе',G.work],['бронь',3],['подтверждены',2],['в аренде',G.fleet-G.free],['завершены',6],['потеряны',0]].map(([k,v])=>`<span><b>${v}</b>${k}</span>`).join('')}</div>
+    <h3>Тревоги</h3>${G.alerts.length?G.alerts.map((a)=>`<div class="card"><b>${a.t}</b><span class="mut">${a.s}</span><div class="pbs"><button class="pb" type="button" data-assign="${a.to}"${activeTask(a.to)?' disabled':''}>Поручить ${STAFF[a.to].dat}</button></div></div>`).join(''):'<p class="mut">Тревог нет — всё под контролем.</p>'}
+    <h3>Поставить задачу</h3><div class="card"><select class="sel" id="who" aria-label="Кому">${['tony','vera','mila','den'].map((k)=>`<option value="${k}">${STAFF[k].name} · ${TASK[k].plain} · до ${TASK[k].due}</option>`).join('')}</select><div class="pbs"><button class="pb" type="button" id="sendTask">Отправить задачу</button></div></div>
+    ${t?`<h3 id="cmp">Одна задача — как её видят</h3><div class="split"><div style="background:#1C2130;border:1.5px solid #2B3245"><small>Вы отправили</small>Задача № ${t.n} · ${STAFF[t.to].name} · ${TASK[t.to].plain} · срок ${TASK[t.to].due}</div>${miniCard(t)}</div>`:''}
+    <h3>Задачи</h3>${G.tasks.length?G.tasks.slice().reverse().map((x)=>`<div class="card"><b>№ ${x.n} · ${STAFF[x.to].name} · ${TASK[x.to].plain}</b><span class="mut">${x.st==='sent'?'отправлена '+x.at:x.st==='work'?'в работе':'выполнена '+x.end}</span></div>`).join(''):'<p class="mut">Задач пока нет.</p>'}
+    <h3>Команда сейчас</h3>${['mila','tony','vera','den'].map((k)=>`<div class="card"><b>${STAFF[k].name} · ${STAFF[k].role}</b><span class="mut">${where(k)} · стиль «${STYLE_NAME[styleOf(k)]}»</span></div>`).join('')}`;
+  }else if(view.startsWith('emp:')){
+    const id=view.slice(4),s=STAFF[id];th=styleOf(id);
+    const deco={pony:' ♥ ★ ♥',game:'',strict:'',goth:' ✠'}[th];
+    h=`<div class="eh"><span class="ava" style="--c:${s.shirt};color:${id==='vera'?'#111':'#fff'}">${s.name[0]}</span><div><b>${s.name}${deco}</b><span>${s.role} · портал в стиле «${STYLE_NAME[th]}»</span></div></div>
+    ${styleSwitch(id)}${tasksBlock(id)}${roleBlock(id)}
+    <p class="mut" style="margin-top:14px">Данные те же, что у всех. ${s.name} просто настроил${id==='mila'||id==='vera'?'а':''} портал под себя, а владелец видит всё строго.</p>`;
+  }
+  panel.className='panel th-'+th;
+  panel.innerHTML=h;
+  const pl=$('#plog');if(pl)pl.scrollTop=pl.scrollHeight;
+}
+function miniCard(t){
+  const st=styleOf(t.to);
+  const sty={pony:'background:#FFE3F1;color:#5A2245;font-family:Comfortaa,sans-serif;border:2px dashed #FFB8DA',game:"background:#0E0B22;color:#36F1FF;font-family:'Press Start 2P',monospace;font-size:9px;line-height:1.7;border:2px solid #36F1FF",strict:'background:#fff;color:#111;border:1px solid #111',goth:"background:#0D0B0E;color:#E9E1D3;font-family:'Cormorant SC',serif;font-size:15px;border:1px solid #C0182F"}[st];
+  return `<div style="${sty}"><small style="font-family:Manrope,sans-serif">${STAFF[t.to].name} видит · ${STYLE_NAME[st]}</small>${esc(txtFor(t,st))}</div>`;
+}
+function where(k){
+  const c=C[k];if(c.hidden)return 'на выезде';
+  if(c.path.length)return 'идёт';
+  if(k==='tony')return c.y>8?'на парковке':'в сервисе';
+  if(k==='mila')return c.y<4.6?'за столом':'у стойки';
+  if(k==='den')return 'у будки на парковке';
+  return 'за столом';
+}
+panel.addEventListener('click',(e)=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.c){cAct(b.dataset.c);return;}
+  if(b.dataset.take){const t=G.tasks.find((x)=>x.n===+b.dataset.take);if(t)take(t);return;}
+  if(b.dataset.assign){assign(b.dataset.assign);return;}
+  if(b.id==='sendTask'){assign($('#who').value);return;}
+  if(b.dataset.style){const id=view.slice(4);STYLE[id]=b.dataset.style;say(id,{pony:'Так уютнее ♥',game:'СКИН ВЫБРАН',strict:'Стиль изменён.',goth:'Тьма мне к лицу.'}[b.dataset.style],1600);render();return;}
+  if(b.dataset.req){milaTake(+b.dataset.req);return;}
+  if(b.dataset.act==='call'){G.milaCall++;const n=130+G.milaCall;G.reqs.push({n,what:'Скутер на неделю · по телефону',who:'Мила',st:'в работе'});G.work++;hud();say('mila','Записала бронь ✓',1600);ev(`Мила записала бронь № ${n} по телефону`);render();return;}
+  if(b.dataset.act==='oil'){G.tonyOil=true;G.free++;G.xp.tony+=20;hud();say('tony',styleOf('tony')==='game'?'NMAX #22 ГОТОВ +20 XP':'NMAX № 22 готов',1600);ev('NMAX № 22 после ремонта: снова свободен');render();return;}
+  if(b.dataset.act==='close'){G.dayClosed=true;hud();say('vera',styleOf('vera')==='strict'?'Касса сверена. Расхождений нет.':'Сошлось ✓',1800);ev(`День закрыт: ${fmt(G.cash)} ฿, касса сошлась`);render();return;}
+  if(b.dataset.act==='ret'){G.denRet=true;G.free++;hud();say('den',styleOf('den')==='goth'?'Возвращён во тьму парковки.':'Возврат принят ✓',1800);ev('Возврат NMAX № 21 принят, депозит 3 000 ฿ отдан');render();return;}
+});
+document.addEventListener('click',(e)=>{
+  const v=e.target.closest('[data-view]');if(v){setView(v.getAttribute('data-view'));return;}
+  const w=e.target.closest('[data-who]');if(w){const id=w.getAttribute('data-who');setView(id==='boss'?'owner':id==='you'?'client':'emp:'+id);return;}
+  const a=e.target.closest('[data-alert]');if(a){setView('owner');return;}
+});
+
+/* ============ запуск игры ============ */
+buildWorld();makeChars();makeVehicles();
+places.forEach((p)=>{const d=document.createElement('div');d.className='lab lab--place';d.textContent=p[0];$('#labs').appendChild(d);p.push(d);});
+hud();render();
+ev('Бот ночью ответил клиенту и забронировал скутер');ev('Мила взяла заявку № 128');
+new ResizeObserver(fitStage).observe($('#stage'));
+{const st=$('#stage');let drag=null;
+ st.addEventListener('pointerdown',(e)=>{if(e.pointerType!=='mouse'||e.target.closest('.lab,.chg,.al'))return;drag={x:e.clientX,y:e.clientY,l:st.scrollLeft,t:st.scrollTop};st.style.cursor='grabbing';});
+ addEventListener('pointermove',(e)=>{if(!drag)return;st.scrollLeft=drag.l-(e.clientX-drag.x);st.scrollTop=drag.t-(e.clientY-drag.y);});
+ addEventListener('pointerup',()=>{drag=null;st.style.cursor='';});}
+/* плавающая кнопка консультанта не нужна, пока видна игра: там своя */
+/* плавающая кнопка не нужна, пока видны первый экран или игра: там свои кнопки */
+let gameSeen=true;const seen=new Map();
+const io=new IntersectionObserver((en)=>{en.forEach((e)=>seen.set(e.target,e.isIntersecting));gameSeen=[...seen.values()].some(Boolean);launch.hidden=gameSeen||!bot.hidden;},{threshold:.25});
+io.observe($('#game'));io.observe($('.hero'));
+let last=performance.now(),acc=0;
+function frame(t){
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  step(dt);place();
+  acc+=dt;if(acc>=1.5){acc=0;G.min++;const k=$('#clk');if(k)k.textContent=clock();}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ============ схема бизнеса на первом экране ============ */
+const scheme=$('#scheme');
+const MODE={now:[22,'офисных сотрудников нужно найти и удержать'],ai:[6,'сильных людей — по одному на процесс. Остальное делает ИИ']};
+function setMode(m){scheme.dataset.mode=m;scheme.querySelectorAll('.seg2 button').forEach((b)=>b.setAttribute('aria-pressed',b.dataset.mode===m?'true':'false'));$('#cnt').textContent=MODE[m][0];$('#cntT').textContent=MODE[m][1];}
+scheme.querySelectorAll('.seg2 button').forEach((b)=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+scheme.querySelectorAll('.dept').forEach((d)=>d.addEventListener('click',()=>{
+  const el=document.getElementById('p-'+d.dataset.go);if(!el)return;
+  el.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});
+  el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),2200);
+}));
+
+/* ============ консультант Market Game ============ */
+const usd=(n)=>'$'+n.toLocaleString('en-US');
+const PROC=[{k:'Продажи',price:600,sub:90},{k:'Маркетинг',price:900,sub:150},{k:'Производство и сервис',price:1200,sub:120},{k:'Бухгалтерия',price:1500,sub:180},{k:'Логистика',price:900,sub:90},{k:'Персонал',price:600,sub:60}];
+const PITCH={
+ 'Продажи':'ИИ-менеджер выучит ваш скрипт за один день, а вам нужен один сильный продавец вместо отдела',
+ 'Маркетинг':'контент-завод, ИИ-SMM и ИИ-таргетолог работают по брифу одного маркетолога',
+ 'Бухгалтерия':'расходы и оплаты из рабочих чатов раскладываются сами, касса сходится каждый день',
+ 'Производство и сервис':'заявки, расписание и документы по фото — без отдельного диспетчера и кладовщика',
+ 'Логистика':'маршруты и статусы клиентам — без отдельного диспетчера',
+ 'Персонал':'ИИ-рекрутер отбирает кандидатов, помощник вводит новичков в работу'
+};
+const MAPN=[['Маркетинг','Маркетинг'],['Продажи','Продажи'],['Производство и сервис','Сервис'],['Бухгалтерия','Бухгалтерия'],['Логистика','Логистика'],['Персонал','Персонал']];
+const IND=['Прокат','Автосервис или мойка','Туры и трансферы','Салон или клиника','Недвижимость','Производство','Другое'];
+const SIZE=['1–5','6–15','16–50','Больше 50'];
+const FAQ={
+ 'Сколько стоит?':'Платите за каждый процесс: запуск разово и подписку в месяц. Продажи — от $600 за запуск и $90 в месяц. Точную цену называем после аудита.',
+ 'Заменит ли ИИ сотрудников?':'ИИ забирает рутину и объём. Вам нужен один сильный человек на процесс: он ставит задачи ИИ и проверяет результат. Те, кто работает руками, остаются.',
+ 'Как быстро ИИ выучит наш скрипт?':'За один день: загружаем скрипт, прайс и ответы на частые вопросы, проверяем на тестовых диалогах и запускаем.'
+};
+const B={industry:'',size:'',procs:[],pains:[],done:false,name:'',via:'',contact:'',time:''};
+const log=$('#log'),bchips=$('#bchips'),bot=$('#bot'),launch=$('#launch');
+const transcript=[];
+let bstep='',started=false,sel=[],opener=null,q=Promise.resolve();
+function addMsg(who,html){const d=document.createElement('div');d.className='msg msg--'+who;d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight;transcript.push([who==='me'?'Клиент':'Бот',d.textContent]);return d;}
+function bsay(html,after){
+  q=q.then(()=>new Promise((res)=>{const t=document.createElement('div');t.className='msg msg--bot msg--typing';t.textContent='печатает…';log.appendChild(t);log.scrollTop=log.scrollHeight;
+    setTimeout(()=>{t.remove();const d=addMsg('bot',html);if(after)after(d);res();},reduce?150:550);}));
+  return q;
+}
+function setChips(list,multi){sel=[];bchips.innerHTML=list.map((c)=>`<button type="button" class="bchip" data-v="${esc(c)}"${multi?' aria-pressed="false"':''}>${esc(c)}</button>`).join('')+(multi?'<button type="button" class="bchip bchip--go" data-go disabled>Готово</button>':'');}
+function me(text){addMsg('me',esc(text));bchips.innerHTML='';}
+const STEPS={
+ hello:()=>bsay('Здравствуйте! Я консультант Market Game, я — ИИ.\nЗа пару минут соберу схему вашего бизнеса: какие процессы можно отдать ИИ и где вам хватит одного сильного человека вместо отдела.').then(()=>{bstep='hello';setChips(['Соберём схему','Сначала вопрос']);}),
+ industry:()=>bsay('Чем занимается ваш бизнес?').then(()=>{bstep='industry';setChips(IND);}),
+ size:()=>bsay('Сколько у вас сотрудников?').then(()=>{bstep='size';setChips(SIZE);}),
+ procs:()=>bsay('Какие процессы есть в вашем бизнесе? Можно выбрать несколько.').then(()=>{bstep='procs';setChips(MAPN.map((m)=>m[0]),true);}),
+ pains:()=>bsay('Где сейчас труднее всего — с людьми или с результатом? Можно выбрать несколько.').then(()=>{bstep='pains';setChips(B.procs.slice(),true);})
+};
+function rec(){
+  const red=PROC.filter((p)=>B.pains.includes(p.k));
+  const pool=red.length?red:PROC.filter((p)=>B.procs.includes(p.k));
+  return {first:pool[0]||PROC[0],rest:pool.slice(1).map((p)=>p.k)};
+}
+function drawMap(){
+  $('#mapT').innerHTML='Схема вашего бизнеса'+(B.industry?` <span>· ${esc(B.industry)}${B.size?', '+esc(B.size)+' сотр.':''}</span>`:'');
+  $('#city').innerHTML=MAPN.map(([k,short])=>{const show=B.procs.includes(k);const s=!show?'off':!B.done?'on':B.pains.includes(k)?'red':'ok';return `<div class="bld" data-s="${s}"><svg viewBox="0 0 44 40" aria-hidden="true"><path d="M5 38V16L22 5l17 11v22ZM16 38V27h12v11"/></svg>${short}${s==='red'?' !':''}</div>`;}).join('');
+  $('#mapHint').textContent=B.done?'Красное — здесь труднее всего. С этого и начнём.':'Блоки появятся по ходу разговора.';
+}
+function result(){
+  B.done=true;drawMap();
+  const r=rec();
+  bsay(`Схема готова. Красные зоны: ${B.pains.length?B.pains.join(', '):'нет'}.`);
+  bsay(`Начать стоит с процесса «${r.first.k}»: ${PITCH[r.first.k]}.`+(r.rest.length?` Дальше — ${r.rest.join(', ')}.`:'')+`\nОриентир: ${usd(r.first.price)} за запуск и ${usd(r.first.sub)} в месяц. Точную цену назовём после аудита.`);
+  bsay('План: разговор на 30 минут, бесплатно → аудит → макет → запуск первого процесса.\nОставите контакт? Пришлю схему и план.').then(()=>{bstep='result';setChips(['Оставить контакт','Задать вопрос']);});
+}
+function contactForm(){
+  bsay('Как вас зовут и где удобнее связаться?',(d)=>{
+    const f=document.createElement('form');f.className='cf';
+    f.innerHTML='<input id="cfName" placeholder="Имя" autocomplete="name" aria-label="Имя"><select id="cfVia" aria-label="Где связаться"><option>Telegram</option><option>WhatsApp</option><option>Email</option><option>Телефон</option></select><input id="cfContact" placeholder="@ник, номер или почта" aria-label="Контакт"><p class="cf__err" id="cfErr" hidden>Заполните имя и контакт.</p><button class="btn" type="submit">Отправить</button>';
+    d.appendChild(f);log.scrollTop=log.scrollHeight;
+    f.addEventListener('submit',(e)=>{
+      e.preventDefault();
+      const n=$('#cfName').value.trim(),c=$('#cfContact').value.trim();
+      if(!n||!c){$('#cfErr').hidden=false;return;}
+      B.name=n;B.via=$('#cfVia').value;B.contact=c;const now=new Date();B.time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+      f.remove();me(`${n} · ${B.via}: ${c}`);
+      bsay(`Спасибо, ${esc(n)}! Заявка у владельца Market Game, он напишет вам в ${esc(B.via)} в рабочее время.\n(В макете ничего не отправляется.)`).then(()=>{bstep='done';setChips(['Как заявка выглядит в портале']);});
+    });
+    setTimeout(()=>$('#cfName').focus(),50);
+  });
+}
+function faqChips(last){setChips(Object.keys(FAQ).concat([last]));}
+function answer(v){
+  if(bstep==='hello'){me(v);if(v==='Соберём схему')STEPS.industry();else bsay('Спрашивайте. Например:').then(()=>{bstep='faq';faqChips('Соберём схему');});return;}
+  if(bstep==='faq'||bstep==='faq2'){me(v);if(v==='Соберём схему'){STEPS.industry();return;}if(v==='Оставить контакт'){contactForm();return;}const back=bstep;
+    bsay(FAQ[v]||'В макете я веду по сценарию. В рабочей версии отвечу на любой вопрос по нашей базе знаний: процессы, цены, сроки, безопасность.').then(()=>{bstep=back;faqChips(back==='faq'?'Соберём схему':'Оставить контакт');});return;}
+  if(bstep==='industry'){B.industry=v;me(v);drawMap();STEPS.size();return;}
+  if(bstep==='size'){B.size=v;me(v);drawMap();STEPS.procs();return;}
+  if(bstep==='result'){me(v);if(v==='Оставить контакт')contactForm();else bsay('Спрашивайте. Например:').then(()=>{bstep='faq2';faqChips('Оставить контакт');});return;}
+  if(bstep==='done')openPortal();
+}
+bchips.addEventListener('click',(e)=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-go')){const list=sel.slice();me(list.join(', '));if(bstep==='procs'){B.procs=list;drawMap();STEPS.pains();}else if(bstep==='pains'){B.pains=list;result();}return;}
+  const v=b.getAttribute('data-v');
+  if(b.hasAttribute('aria-pressed')){const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on?'true':'false');sel=on?sel.concat([v]):sel.filter((x)=>x!==v);bchips.querySelector('[data-go]').disabled=!sel.length;return;}
+  answer(v);
+});
+$('#send').addEventListener('submit',(e)=>{
+  e.preventDefault();const inp=$('#sendIn'),v=inp.value.trim();if(!v)return;inp.value='';
+  if(['industry','size'].includes(bstep)){answer(v);return;}
+  if(bstep==='procs'||bstep==='pains'){sel=sel.concat([v]);const b=document.createElement('button');b.type='button';b.className='bchip';b.setAttribute('data-v',v);b.setAttribute('aria-pressed','true');b.textContent=v;bchips.insertBefore(b,bchips.querySelector('[data-go]'));bchips.querySelector('[data-go]').disabled=false;return;}
+  me(v);const keep=bchips.innerHTML;bchips.innerHTML='';
+  bsay('В макете я веду по сценарию. В рабочей версии отвечу на любой вопрос по нашей базе знаний: процессы, цены, сроки, безопасность.').then(()=>{bchips.innerHTML=keep;});
+});
+function openBot(mode){
+  opener=document.activeElement;bot.hidden=false;launch.hidden=true;document.body.style.overflow='hidden';
+  if(!started){started=true;drawMap();
+    if(mode==='map'){bsay('Здравствуйте! Я консультант Market Game, я — ИИ. Соберём схему вашего бизнеса: четыре вопроса.');STEPS.industry();}
+    else STEPS.hello();}
+  setTimeout(()=>$('#sendIn').focus(),60);
+}
+function closeBot(){bot.hidden=true;launch.hidden=gameSeen;document.body.style.overflow='';if(opener&&opener.focus)opener.focus();}
+document.addEventListener('click',(e)=>{
+  const o=e.target.closest('[data-bot]');if(o){openBot(o.getAttribute('data-bot'));return;}
+  if(e.target.closest('[data-close]'))closeBot();
+});
+document.addEventListener('keydown',(e)=>{if(e.key==='Escape'){if(!$('#pm').hidden)$('#pm').hidden=true;else if(!bot.hidden)closeBot();}});
+function openPortal(){
+  const r=rec();
+  const kv=[['Контакт',`${B.via}: ${B.contact}`],['Отрасль',B.industry],['Сотрудников',B.size],['Процессы',B.procs.join(', ')],['Рекомендация',`Начать с процесса «${r.first.k}» · ${usd(r.first.price)} + ${usd(r.first.sub)}/мес`]];
+  $('#pmIn').innerHTML=`<p class="pm__note">Макет портала. Одновременно вам приходит сообщение в Telegram: «Новая заявка с сайта: ${esc(B.industry)}, ${esc(B.size)} сотр., красные зоны: ${esc(B.pains.join(', ')||'нет')}».</p>`+
+   `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="font-size:22px">${esc(B.name)}</h3><span class="tag tag--new" id="pmTag">Новая</span></div>`+
+   `<p style="color:var(--mute);font-size:14px;margin:4px 0 0">Источник: консультант на сайте · сегодня в ${esc(B.time)}</p>`+
+   `<dl class="kv">${kv.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v||'—')}</dd></div>`).join('')}</dl>`+
+   `<b style="font-size:14px">Красные зоны</b><div class="zones">${B.pains.map((z)=>`<span>${esc(z)}</span>`).join('')||'<span>нет</span>'}</div>`+
+   `<details open><summary>Переписка с консультантом</summary><div class="tr">${transcript.map(([w,t])=>`<p><b>${w}:</b> ${esc(t)}</p>`).join('')}</div></details>`+
+   `<div style="display:flex;gap:10px;margin-top:14px"><button class="btn" type="button" id="pmTake">Взять в работу</button></div>`;
+  $('#pm').hidden=false;
+  $('#pmTake').addEventListener('click',()=>{const t=$('#pmTag');t.textContent='В работе';t.className='tag tag--work';$('#pmTake').disabled=true;});
+  $('#pmX').focus();
+}
+$('#pmX').addEventListener('click',()=>{$('#pm').hidden=true;});
+
+/* ============ блоки, которые играют сами ============
+   Блок играет, пока он на экране и его не трогают; на наведение мыши
+   встаёт на паузу. Первый клик или нажатие клавиши внутри — и дальше
+   блоком управляет посетитель. «Уменьшить движение» в системе — блоки
+   сами не играют. */
+function autoplay(el,step,ms,bar,hoverEl){
+  const st={vis:false,hover:false,off:false};
+  const badge=el.querySelector('[data-play]');
+  if(reduce){st.off=true;if(badge)badge.querySelector('span').textContent='Нажмите и попробуйте';if(bar)bar.classList.add('off');return st;}
+  if(bar)bar.style.setProperty('--ms',ms+'ms');
+  const kick=()=>{if(!bar)return;bar.classList.remove('run');void bar.offsetWidth;bar.classList.add('run');};
+  let t=setInterval(()=>{if(!st.off&&st.vis&&!st.hover){step();kick();}},ms);
+  new IntersectionObserver(([e])=>{st.vis=e.isIntersecting;if(st.vis)kick();},{threshold:.35}).observe(el);
+  const hv=hoverEl||el;
+  hv.addEventListener('pointerenter',(e)=>{if(e.pointerType==='mouse')st.hover=true;});
+  hv.addEventListener('pointerleave',()=>{st.hover=false;});
+  st.stop=()=>{if(st.off)return;st.off=true;clearInterval(t);if(bar)bar.classList.add('off');
+    if(badge){badge.classList.add('play--you');badge.querySelector('span').textContent='Вы управляете';}};
+  el.addEventListener('pointerdown',st.stop,true);
+  el.addEventListener('keydown',(e)=>{if(e.key==='Enter'||e.key===' ')st.stop();},true);
+  return st;
+}
+
+/* 1. Схема бизнеса: «Сейчас» ↔ «С Market Game» */
+autoplay(scheme,()=>setMode(scheme.dataset.mode==='now'?'ai':'now'),3400,scheme.querySelector('[data-bar]'));
+
+/* 2. Процессы: подсветка идёт по строкам, клик выбирает строку */
+{
+  const box=$('#processes'),rows=[...box.querySelectorAll('.proc')];let k=-1;
+  const show=(i)=>{rows.forEach((r,j)=>r.classList.toggle('on',j===i));k=i;};
+  rows.forEach((r,i)=>r.addEventListener('click',()=>show(i)));
+  autoplay(box,()=>show((k+1)%rows.length),3200,null,box.querySelector('.procs'));
+}
+
+/* 3. ИИ-менеджер: диалоги играются сами, вопрос можно задать самому */
+{
+  const SC=[
+   {h:'WhatsApp · 23:40 · автомойка и детейлинг',m:[['c','Сколько стоит детейлинг для кроссовера?'],['a','Добрый вечер! Комплекс для кроссовера — 4 500 ฿, займёт 5 часов. Сейчас акция: керамика салона в подарок. Удобно завтра в 10:00 или в 14:00?'],['c','Давайте в 14'],['a','Записал на завтра, 14:00. Пришлю напоминание за час. Как к вам обращаться?']],f:'Сделка передана продавцу: клиент записан, акция применена.',
+    ask:{'А скидка есть?':'Скидку на комплекс не даём, но керамика салона сейчас в подарок — это 1 200 ฿ выгоды. Записать вас?','Можно сегодня?':'Сегодня всё занято, ближайшее — завтра в 10:00. Поставить вас?','Сколько по времени?':'Около 5 часов. Можно оставить машину утром и забрать вечером — пришлю фото готовой.'}},
+   {h:'Telegram · 07:15 · прокат скутеров',m:[['c','Нужен скутер на неделю, доставка в Карон'],['a','Доброе утро! Honda Click — 1 500 ฿ за неделю, доставка в Карон бесплатно. Привезти сегодня к 12:00?'],['c','Да, к 12'],['a','Готово: сегодня в 12:00, Карон. Курьер напишет за 15 минут. Нужен второй шлем?']],f:'Сделка передана продавцу: бронь, доставка и допродажа шлема.',
+    ask:{'А скидка есть?':'При аренде от двух недель — минус 10%. Оформить сразу на две?','Нужен депозит?':'Депозит 3 000 ฿ или паспорт — вернём, когда сдадите скутер.','Есть побольше?':'Есть Yamaha NMAX — 2 100 ฿ за неделю, тоже с доставкой. Поменять?'}},
+   {h:'WhatsApp · 21:05 · салон красоты',m:[['c','Можно на маникюр в субботу?'],['a','Добрый вечер! В субботу свободно 11:00 и 15:30, мастер Анна. Маникюр с покрытием — 900 ฿. Какое время удобнее?'],['c','15:30'],['a','Записала вас на субботу, 15:30, к Анне. Напомню в пятницу вечером. Как вас зовут?']],f:'Запись в календаре мастера, клиент получит напоминание.',
+    ask:{'А скидка есть?':'На первое посещение — минус 15%. Ваша цена — 765 ฿.','Сколько длится?':'Около полутора часов вместе с покрытием.','А педикюр?':'Можно сразу после маникюра, в 17:00 — 1 200 ฿. Добавить?'}}
+  ];
+  const box=$('#chat'),logEl=$('#chatLog'),f=$('#chatF'),ask=$('#chatAsk');
+  let cur=0,run=0,busy=false;
+  const bub=(w,t)=>{const p=document.createElement('p');p.className='b b--'+w;p.textContent=t;logEl.appendChild(p);return p;};
+  const sleep=(ms)=>new Promise((r)=>setTimeout(r,ms));
+  function chips(){const sc=SC[cur];ask.innerHTML=Object.keys(sc.ask).map((q)=>`<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('');}
+  async function play(i,instant){
+    const my=++run;cur=i;const sc=SC[i];
+    $('#chatH').textContent='Пример диалога · '+sc.h;logEl.innerHTML='';f.hidden=true;chips();
+    for(const [w,t] of sc.m){
+      if(!instant){const ty=w==='a'?bub('t','ИИ-менеджер печатает…'):null;await sleep(w==='a'?900:700);if(my!==run)return;if(ty)ty.remove();}
+      bub(w,t);
+    }
+    if(!instant){await sleep(500);if(my!==run)return;}
+    f.textContent=sc.f;f.hidden=false;
+  }
+  play(0,reduce);
+  const ap=autoplay(box,()=>{if(!busy)play((cur+1)%SC.length,false);},9000);
+  ask.addEventListener('click',async(e)=>{
+    const b=e.target.closest('button');if(!b||busy)return;
+    const q=b.dataset.q,sc=SC[cur];
+    if(f.hidden){run++;await play(cur,true);}
+    busy=true;b.remove();bub('c',q);const ty=bub('t','ИИ-менеджер печатает…');await sleep(reduce?100:900);ty.remove();bub('a',sc.ask[q]);busy=false;
+    if(!ask.children.length)ask.innerHTML='<span class="mut" style="font-size:13px;color:#6B6559">В рабочей версии ИИ отвечает на любой вопрос — по вашему скрипту и прайсу.</span>';
+  });
+}
+
+/* 4. Контент-завод: бриф проходит по цепочке */
+{
+  const BR={
+   'Акция на детейлинг':['Акция: детейлинг минус 20% до конца месяца. Для владельцев кроссоверов в городе.','План на неделю: 5 постов, 2 ролика, 3 объявления. Каналы: Instagram, Telegram и карты.','Пост: «Ваш кроссовер заслужил выходной. Детейлинг за 5 часов — и минус 20% до конца месяца».','Публикации в понедельник, среду и пятницу в 18:00. В комментариях отвечает про цену и время и записывает.','Три варианта объявлений. Бюджет уходит к тому, что приносит больше заявок.','В Telegram владельцу: сколько заявок и почём — по каждому каналу.'],
+   'Новая услуга':['Запускаем химчистку салона. Для семей с детьми и владельцев такси.','План: знакомство с услугой, фото до и после, отзывы. 4 поста, ролик, 2 объявления.','Ролик: «Сок, песок и собака — через 3 часа салон как новый».','Публикует до и после, на вопрос «сколько стоит» отвечает и записывает прямо в чате.','Объявления на семьи в радиусе 5 км, тест двух предложений.','Отчёт: сколько записей на новую услугу и сколько стоила каждая заявка.'],
+   'Ищем мастера':['Ищем мастера-детейлера с опытом от двух лет.','План: пост-вакансия, ролик «один день в студии», объявления на мастеров.','Вакансия: «Сильный мастер? У нас свой график, процент и очередь клиентов».','Публикует в профильных группах, отвечает кандидатам и передаёт их ИИ-рекрутеру.','Объявления на мастеров в городе, отсев по опыту — в первом же чате.','Отчёт: сколько откликов и сколько кандидатов дошло до собеседования.']
+  };
+  const NAMES=['Бриф маркетолога','ИИ-маркетолог','Контент-завод','ИИ-SMM','ИИ-таргетолог','Отчёт'];
+  const box=$('#marketing'),items=[...box.querySelectorAll('#flow li')],keys=Object.keys(BR),bb=$('#mkBriefs');
+  let brief=keys[0],i=-1,auto=null;
+  bb.innerHTML=keys.map((k)=>`<button type="button" data-b="${esc(k)}" aria-pressed="false">${esc(k)}</button>`).join('');
+  function show(n){i=n;items.forEach((li,j)=>{li.classList.toggle('on',j===n);li.classList.toggle('done',j<n);});
+    $('#mkStep').textContent=`${NAMES[n]} · пример`;$('#mkText').textContent=BR[brief][n];
+    bb.querySelectorAll('button').forEach((b)=>b.setAttribute('aria-pressed',b.dataset.b===brief?'true':'false'));}
+  show(0);
+  autoplay(box,()=>{if(i>=5){brief=keys[(keys.indexOf(brief)+1)%keys.length];show(0);}else show(i+1);},2300,null,$('#flow'));
+  items.forEach((li,j)=>li.addEventListener('click',()=>{clearInterval(auto);show(j);}));
+  bb.addEventListener('click',(e)=>{const b=e.target.closest('button');if(!b)return;brief=b.dataset.b;clearInterval(auto);show(0);
+    if(!reduce)auto=setInterval(()=>{if(i>=5)clearInterval(auto);else show(i+1);},1400);});
+}
+
+/* 5. Цены: набор собирается сам, бонус открывается с третьим процессом */
+{
+  const box=$('#prices'),cards=[...box.querySelectorAll('.price')];
+  const SEQ=[[],['Продажи'],['Продажи','Маркетинг'],['Продажи','Маркетинг','Бухгалтерия'],['Продажи','Маркетинг','Бухгалтерия']];let k=0;
+  function total(){
+    const on=cards.filter((c)=>c.getAttribute('aria-pressed')==='true');
+    const a=on.reduce((s,c)=>s+ +c.dataset.a,0),m=on.reduce((s,c)=>s+ +c.dataset.m,0);
+    $('#tSel').textContent=on.length?on.map((c)=>c.dataset.p).join(' + '):'Выберите процессы';
+    $('#tSum').textContent=on.length?`Запуск ${usd(a)} · подписка ${usd(m)} в месяц`:'Запуск и подписка посчитаются сами';
+    const left=3-on.length,tb=$('#tBonus');
+    tb.textContent=left>0?`Ещё ${left} ${left===1?'процесс':'процесса'} — и бонус-игра бесплатно`:'Бонус открыт: живая карта бизнеса и порталы в стиле каждого — бесплатно';
+    tb.classList.toggle('open',left<=0);
+  }
+  const set=(list)=>{cards.forEach((c)=>c.setAttribute('aria-pressed',list.includes(c.dataset.p)?'true':'false'));total();};
+  cards.forEach((c)=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');total();}));
+  set(reduce?['Продажи']:[]);
+  autoplay(box,()=>{k=(k+1)%SEQ.length;set(SEQ[k]);},2400,null,$('#priceGrid'));
+}
+
+/* 6. Игра: в офисе всё время идёт жизнь.
+   У каждого свои дела: стойка, парковка, подъёмник, кофе, курилка.
+   Сцена следит, чтобы трое всё время что-то делали; задачи
+   владельца и путь клиента важнее — они забирают персонажа себе. */
+{
+  const H='H';
+  const ACT={
+    mila:[
+      [['w',[[8.9,3.0]]],['s','Кофе — и снова к заявкам',2600],['w',[H]]],
+      [['w',[[5.4,5.5]]],['s','Выдача: договор и ключи',2400],['w',[H]]],
+      [['w',[[7.4,7.7],[6.6,9.3],[6.6,11.0]]],['s','Проверяю скутер к выдаче',2200],['w',[[6.6,9.3],[7.4,7.7],H]]]
+    ],
+    vera:[
+      [['w',[[9.2,3.0]]],['s','Капучино без сахара',2400],['w',[H]]],
+      [['w',[[5.4,4.6],[4.6,3.9]]],['s','Алекс, отчёт за день',2000],['b','boss','Спасибо, Вера',1600],['w',[[5.4,4.6],H]]],
+      [['w',[[6.0,5.6]]],['s','Сверила чеки стойки',2200],['w',[H]]]
+    ],
+    tony:[
+      [['w',[[12.8,7.4],[11.2,8.3],[10.3,8.45]]],['s','Перекур',3400],['w',[[11.2,8.3],[12.8,7.4],H]]],
+      [['w',[[13.1,4.5]]],['s','Меняю масло на NMAX',2800],['w',[H]]],
+      [['w',[[12.8,8.3],[11.0,9.3],[11.0,11.0]]],['s','Осмотр после возврата ✓',2400],['w',[[11.0,9.3],[12.8,8.3],H]]],
+      [['w',[[12.0,6.8],[10.6,6.9],[9.4,3.05]]],['s','Двойной эспрессо',2200],['w',[[10.6,6.9],[12.0,6.8],H]]]
+    ],
+    den:[
+      [['w',[[15.2,10.3],[11.5,9.3],[9.6,8.45]]],['s','Перекур',3400],['w',[[11.5,9.3],[15.2,10.3],H]]],
+      [['w',[[13.5,12.45],[11.5,12.0],[11.5,13.0]]],['s','Проверяю возвраты',2200],['w',[H]]],
+      [['w',[[15.2,10.3],[7.0,9.3],[5.8,7.3]]],['s','Возврат: ключи на стойку',2000],['w',[[7.0,9.3],[15.2,10.3],H]]]
+    ],
+    boss:[
+      [['w',[[5.4,4.6],[8.6,3.0]]],['s','Кофе и цифры дня',2400],['w',[[5.4,4.6],H]]],
+      [['w',[[5.4,4.6],[10.6,6.9],[12.4,5.8]]],['s','Тони, как NMAX?',2000],['b','tony','Сегодня будет готов',1800],['w',[[10.6,6.9],[5.4,4.6],H]]],
+      [['w',[[5.4,4.6],[8.4,7.7],[9.0,8.45]]],['s','Пять минут — и звонок банку',2800],['w',[[8.4,7.7],[5.4,4.6],H]]],
+      [['w',[[5.4,4.6],[9.0,6.6]]],['s','Вера, как касса?',1800],['b','vera','Сходится ✓',1600],['w',[[5.4,4.6],H]]]
+    ]
+  };
+  const CREW=Object.keys(ACT);
+  async function routine(id){
+    const tok={};C[id].rt=tok;
+    const list=ACT[id],r=list[Math.floor(Math.random()*list.length)];
+    for(const st of r){
+      if(C[id].rt!==tok)return;
+      if(st[0]==='w')await walk(id,st[1].map((p)=>p===H?STAFF[id].home:p));
+      else if(st[0]==='s')await say(id,st[1],st[2]);
+      else if(st[0]==='b'){const o=C[st[1]];if(!o.busy&&!o.rt&&!o.hidden)await say(st[1],st[2],st[3]);}
+    }
+    if(C[id].rt===tok){C[id].rt=null;C[id].cool=performance.now()+800+Math.random()*2200;}
+  }
+  setInterval(()=>{
+    const now=performance.now();
+    const busyNow=CREW.filter((id)=>C[id].rt||C[id].path.length).length;
+    if(busyNow>=3)return;
+    const free=CREW.filter((id)=>{const c=C[id];return !c.hidden&&!c.busy&&!c.rt&&!c.path.length&&!activeTask(id)&&(!c.cool||now>c.cool);});
+    if(free.length)routine(free[Math.floor(Math.random()*free.length)]);
+  },600);
+  autoplay($('#game'),()=>{},6000,null,$('#game').querySelector('.gm'));
+}
+}
+</script>

@@ -1,0 +1,308 @@
+// ИИ-консультант на сайте. Разговор ведёт Claude через Messages API,
+// история и переписка хранятся в нашей базе (таблица chats).
+//
+// Инструменты модели:
+//   update_business_map — схема бизнеса из 6 блоков; сервер сам считает цену
+//   show_options        — кнопки быстрых ответов под сообщением
+//   submit_lead         — заявка владельцу (только после явного «да» клиента)
+//
+// Если Claude недоступен, /api/chat отвечает 503, и сайт переключается на
+// простой сценарий с формой заявки (/api/lead).
+
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import Anthropic from '@anthropic-ai/sdk';
+import { now, parseJson } from './db.js';
+import { HttpError } from './http.js';
+import { ROOT } from './env.js';
+
+export const PROCESSES = {
+  sales: { ru: 'Продажи', en: 'Sales', launch: 600, monthly: 90 },
+  marketing: { ru: 'Маркетинг', en: 'Marketing', launch: 900, monthly: 150 },
+  ops: { ru: 'Производство и сервис', en: 'Operations & service', launch: 1200, monthly: 120 },
+  finance: { ru: 'Бухгалтерия', en: 'Accounting', launch: 1500, monthly: 180 },
+  logistics: { ru: 'Логистика', en: 'Logistics', launch: 900, monthly: 90 },
+  hr: { ru: 'Персонал', en: 'HR', launch: 600, monthly: 60 }
+};
+const KEYS = Object.keys(PROCESSES);
+
+const MAX_ITERATIONS = 4;      // вызовов модели на одно сообщение клиента
+const MAX_TURNS = 40;          // сообщений клиента в одном разговоре
+const MAX_TEXT = 1500;         // длина сообщения клиента
+
+/** Цена набора считается кодом, а не моделью. */
+export function quote(keys) {
+  const list = [...new Set(keys)].filter((k) => PROCESSES[k]);
+  const launch = list.reduce((s, k) => s + PROCESSES[k].launch, 0);
+  const monthly = list.reduce((s, k) => s + PROCESSES[k].monthly, 0);
+  return { processes: list, launch, monthly, currency: 'USD', bonusGame: list.length >= 3 };
+}
+
+const nullable = (schema) => ({ ...schema, type: [schema.type, 'null'] });
+
+export const TOOLS = [
+  {
+    name: 'update_business_map',
+    description: 'Обновить схему бизнеса собеседника, которую сайт рисует блоками. Вызывай после каждого нового факта о бизнесе. В ответ приходит цена набора процессов со статусом pain (quote) — называй клиенту только её.',
+    strict: true,
+    input_schema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        industry: nullable({ type: 'string', description: 'Чем занимается бизнес, 1–5 слов' }),
+        size: nullable({ type: 'string', description: 'Сколько людей, как сказал клиент' }),
+        processes: {
+          type: 'array',
+          description: 'Процессы, о которых уже что-то известно',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              key: { type: 'string', enum: KEYS },
+              status: { type: 'string', enum: ['pain', 'ok', 'unknown'], description: 'pain — болит, стоит отдать ИИ; ok — работает; unknown — неясно' },
+              note: nullable({ type: 'string', description: 'Коротко, что болит или кого ищут' })
+            },
+            required: ['key', 'status', 'note']
+          }
+        },
+        pains: { type: 'array', items: { type: 'string' }, description: 'Главные боли словами клиента, коротко' }
+      },
+      required: ['industry', 'size', 'processes', 'pains']
+    }
+  },
+  {
+    name: 'show_options',
+    description: 'Показать под твоим сообщением 2–4 кнопки быстрого ответа. Текст кнопки — то, что клиент отправит, нажав её.',
+    strict: true,
+    input_schema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { options: { type: 'array', items: { type: 'string' } } },
+      required: ['options']
+    }
+  },
+  {
+    name: 'submit_lead',
+    description: 'Отправить заявку команде Market Game. Вызывай только после того, как показал клиенту карточку (имя, контакт, процессы, цена) и он явно ответил «да».',
+    strict: true,
+    input_schema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        name: { type: 'string', description: 'Как обращаться' },
+        via: { type: 'string', enum: ['telegram', 'whatsapp', 'phone', 'email', 'other'] },
+        contact: { type: 'string', description: 'Ник, номер или почта' },
+        processes: { type: 'array', items: { type: 'string', enum: KEYS } },
+        recommendation: nullable({ type: 'string', description: 'С чего предлагаешь начать и почему, одно предложение' }),
+        comment: nullable({ type: 'string', description: 'Что ещё важно команде: просил кейс, человека, удобное время' }),
+        confirmed: { type: 'boolean', description: 'Клиент явно подтвердил отправку' }
+      },
+      required: ['name', 'via', 'contact', 'processes', 'recommendation', 'comment', 'confirmed']
+    }
+  }
+];
+
+const VIA = { telegram: 'Telegram', whatsapp: 'WhatsApp', phone: 'Телефон', email: 'Почта', other: 'Контакт' };
+
+function mergeMap(map, input) {
+  const next = { industry: map.industry || null, size: map.size || null, processes: { ...(map.processes || {}) }, pains: [...(map.pains || [])] };
+  if (input.industry) next.industry = String(input.industry).slice(0, 80);
+  if (input.size) next.size = String(input.size).slice(0, 40);
+  for (const p of Array.isArray(input.processes) ? input.processes : []) {
+    if (!PROCESSES[p?.key] || !['pain', 'ok', 'unknown'].includes(p.status)) continue;
+    next.processes[p.key] = { status: p.status, note: p.note ? String(p.note).slice(0, 160) : null };
+  }
+  for (const pain of Array.isArray(input.pains) ? input.pains : []) {
+    const t = String(pain).slice(0, 120).trim();
+    if (t && !next.pains.includes(t)) next.pains.push(t);
+  }
+  next.pains = next.pains.slice(-8);
+  next.quote = quote(Object.entries(next.processes).filter(([, v]) => v.status === 'pain').map(([k]) => k));
+  return next;
+}
+
+export function createConsultant({ db, leads, apiKey, model, dailyChats, log = console, client: injected }) {
+  const kb = fs.readFileSync(path.join(ROOT, 'content', 'consultant.md'), 'utf8');
+  const system = kb.trim();
+  // Если поменялись инструкции или инструменты, старую историю модели не
+  // продолжаем (блоки рассуждений привязаны к началу разговора) — собираем
+  // её заново из текста переписки.
+  const version = crypto.createHash('sha256').update(system + JSON.stringify(TOOLS) + model).digest('hex').slice(0, 16);
+  const client = injected || (apiKey ? new Anthropic({ apiKey, maxRetries: 2, timeout: 60_000 }) : null);
+
+  const enabled = () => Boolean(client);
+
+  function loadChat(id) {
+    const row = id && db.prepare('select * from chats where id = ?').get(id);
+    if (!row) return null;
+    return {
+      ...row,
+      messages: parseJson(row.messages, []),
+      transcript: parseJson(row.transcript, []),
+      map: parseJson(row.map, {})
+    };
+  }
+
+  function newChat({ ip, page, utm }) {
+    const today = now().slice(0, 10);
+    const count = db.prepare('select count(*) as n from chats where created_at >= ?').get(today).n;
+    if (count >= dailyChats) throw new HttpError(503, 'busy', 'Консультант сегодня очень занят');
+    const id = crypto.randomBytes(12).toString('base64url');
+    const t = now();
+    db.prepare('insert into chats (id, created_at, updated_at, ip, page, utm, map) values (?,?,?,?,?,?,?)')
+      .run(id, t, t, String(ip || '').slice(0, 64), String(page || '').slice(0, 200), JSON.stringify(utm || {}).slice(0, 500), '{}');
+    return { id, created_at: t, messages: [], transcript: [], map: {}, turns: 0, lead_id: null, version };
+  }
+
+  function rebuildFromTranscript(transcript) {
+    const out = [];
+    for (const m of transcript) {
+      const role = m.who === 'client' ? 'user' : 'assistant';
+      if (!m.text) continue;
+      if (out.length && out[out.length - 1].role === role) out[out.length - 1].content += `\n\n${m.text}`;
+      else out.push({ role, content: m.text });
+    }
+    while (out.length && out[0].role !== 'user') out.shift();
+    return out;
+  }
+
+  function save(chat) {
+    db.prepare('update chats set updated_at = ?, messages = ?, transcript = ?, map = ?, turns = ?, lead_id = ? where id = ?')
+      .run(now(), JSON.stringify({ version, list: chat.messages }), JSON.stringify(chat.transcript),
+        JSON.stringify(chat.map), chat.turns, chat.lead_id ?? null, chat.id);
+  }
+
+  async function runTool(chat, block, ui) {
+    const input = block.input || {};
+    if (block.name === 'update_business_map') {
+      chat.map = mergeMap(chat.map, input);
+      ui.map = chat.map;
+      return JSON.stringify({ ok: true, quote: chat.map.quote });
+    }
+    if (block.name === 'show_options') {
+      ui.options = (Array.isArray(input.options) ? input.options : []).map((o) => String(o).slice(0, 60)).filter(Boolean).slice(0, 4);
+      return 'Кнопки показаны.';
+    }
+    if (block.name === 'submit_lead') {
+      if (chat.lead_id) return JSON.stringify({ ok: true, leadId: chat.lead_id, note: 'Заявка из этого разговора уже отправлена.' });
+      if (input.confirmed !== true) return JSON.stringify({ ok: false, error: 'Сначала покажи карточку и получи явное «да».' });
+      const keys = (Array.isArray(input.processes) ? input.processes : []).filter((k) => PROCESSES[k]);
+      const q = quote(keys);
+      const map = chat.map || {};
+      try {
+        const id = await leads.create({
+          name: input.name, via: VIA[input.via] || 'Контакт', contact: input.contact,
+          comment: input.comment, recommendation: input.recommendation,
+          industry: map.industry, size: map.size,
+          processes: keys.map((k) => PROCESSES[k].ru),
+          pains: map.pains || [],
+          chatId: chat.id,
+          source: 'consultant',
+          quote: q
+        });
+        chat.lead_id = id;
+        ui.leadId = id;
+        return JSON.stringify({ ok: true, leadId: id, quote: q });
+      } catch (err) {
+        return JSON.stringify({ ok: false, error: `Заявка не принята: ${err.message}. Уточни имя и контакт.` });
+      }
+    }
+    return JSON.stringify({ ok: false, error: 'Неизвестный инструмент' });
+  }
+
+  async function call(messages) {
+    return client.beta.messages.create({
+      model,
+      max_tokens: 6000,
+      system,
+      tools: TOOLS,
+      messages,
+      output_config: { effort: 'low' },
+      cache_control: { type: 'ephemeral' },
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default'
+    });
+  }
+
+  /**
+   * Одно сообщение клиента → ответ консультанта.
+   * Возвращает { chatId, reply, options, map, leadId }.
+   */
+  async function reply({ chatId, text, ip, page, utm, context }) {
+    if (!client) throw new HttpError(503, 'ai_off', 'Консультант временно недоступен');
+    const message = String(text || '').trim().slice(0, MAX_TEXT);
+    if (!message) throw new HttpError(400, 'empty');
+
+    let chat = loadChat(chatId);
+    if (chat) {
+      const stored = chat.messages;
+      chat.messages = stored && stored.version === version ? stored.list : rebuildFromTranscript(chat.transcript);
+    } else {
+      chat = newChat({ ip, page, utm });
+    }
+    if (chat.turns >= MAX_TURNS) throw new HttpError(429, 'chat_too_long', 'Разговор получился длинным — оставьте контакт, и команда продолжит лично');
+
+    const at = now();
+    const prefix = chat.turns === 0 && context ? `[Клиент открыл консультанта из блока сайта: ${String(context).slice(0, 80)}]\n` : '';
+    const userTurn = { role: 'user', content: prefix + message };
+    const history = [...chat.messages, userTurn];
+    const ui = { options: [], map: null, leadId: null };
+    let replyText = '';
+
+    try {
+      for (let i = 0; i < MAX_ITERATIONS; i += 1) {
+        const res = await call(history);
+        if (res.stop_reason === 'refusal') {
+          log.warn('[consultant] отказ модели', res.stop_details?.category || '');
+          replyText = 'С этим вопросом лучше поможет человек из команды. Оставьте имя и Telegram или WhatsApp — вам напишут.';
+          ui.options = [];
+          // Отказанный ход в историю не пишем, чтобы следующий запрос был чистым
+          history.length = chat.messages.length;
+          history.push(userTurn, { role: 'assistant', content: replyText });
+          break;
+        }
+        const tools = res.content.filter((b) => b.type === 'tool_use');
+        const said = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
+        if (res.stop_reason === 'max_tokens' && tools.length) {
+          // Обрезанный вызов инструмента не сохраняем
+          replyText = said || 'Секунду, я отвлёкся. Повторите, пожалуйста, последнее сообщение.';
+          history.length = chat.messages.length;
+          history.push(userTurn, { role: 'assistant', content: replyText });
+          break;
+        }
+        history.push({ role: 'assistant', content: res.content });
+        if (said) replyText = replyText ? `${replyText}\n\n${said}` : said;
+        if (res.stop_reason !== 'tool_use' || !tools.length) break;
+        const results = [];
+        for (const block of tools) {
+          results.push({ type: 'tool_result', tool_use_id: block.id, content: await runTool(chat, block, ui) });
+        }
+        history.push({ role: 'user', content: results });
+        if (i === MAX_ITERATIONS - 1) {
+          // Лимит шагов: закрываем ход коротким ответом, чтобы история осталась целой
+          const tail = 'Записал. Что ещё важно рассказать о вашем бизнесе?';
+          history.push({ role: 'assistant', content: tail });
+          if (!replyText) replyText = tail;
+        }
+      }
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      if (err instanceof Anthropic.RateLimitError) log.warn('[consultant] лимит API');
+      else if (err instanceof Anthropic.APIConnectionError) log.warn('[consultant] нет связи с API');
+      else if (err instanceof Anthropic.APIError) log.error('[consultant] ошибка API', err.status, err.message);
+      else log.error('[consultant] ошибка', err);
+      throw new HttpError(503, 'ai_unavailable', 'Консультант временно недоступен');
+    }
+
+    if (!replyText) replyText = ui.leadId ? 'Готово, заявка у команды. Напишем вам в рабочее время.' : 'Расскажите чуть подробнее?';
+    chat.messages = history;
+    chat.turns += 1;
+    chat.transcript.push({ who: 'client', text: message, at });
+    chat.transcript.push({ who: 'bot', text: replyText, at: now(), ...(ui.options.length ? { options: ui.options } : {}) });
+    save(chat);
+    return { chatId: chat.id, reply: replyText, options: ui.options, map: ui.map || chat.map, leadId: ui.leadId || chat.lead_id || null };
+  }
+
+  return { enabled, reply, _mergeMap: mergeMap, version };
+}
