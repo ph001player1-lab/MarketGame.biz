@@ -9,7 +9,7 @@ import path from 'node:path';
 import { getSetting, setSetting, parseJson, now } from './db.js';
 import { ROOT } from './env.js';
 import { MODELS, DEFAULT_MODEL } from './models.js';
-import { DEFAULT_PRICES, KEYS, CURRENCIES, PROCESSES, PRICING, applyPrices, money } from './catalog.js';
+import { DEFAULT_PRICES, OLD_NOTES, KEYS, CURRENCIES, PROCESSES, PRICING, applyPrices, money } from './catalog.js';
 
 export const STYLES = {
   friendly: { label: 'Дружелюбно', rule: 'Тепло и просто, как живой собеседник: короткие фразы, можно одно уместное эмодзи. 1–4 предложения.' },
@@ -59,7 +59,7 @@ export function createBotConfig({ db, defaultModel }) {
     return {
       currency: CURRENCIES[saved.currency] ? saved.currency : DEFAULT_PRICES.currency,
       show: saved.show !== undefined ? saved.show !== false : DEFAULT_PRICES.show,
-      note: typeof saved.note === 'string' ? saved.note : DEFAULT_PRICES.note,
+      note: typeof saved.note === 'string' && !OLD_NOTES.includes(saved.note) ? saved.note : DEFAULT_PRICES.note,
       items
     };
   }

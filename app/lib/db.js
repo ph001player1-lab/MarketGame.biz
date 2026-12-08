@@ -82,6 +82,22 @@ create table if not exists ai_usage (
   ms integer, ok integer not null default 1, chat_id text
 );
 create index if not exists ai_usage_day on ai_usage (day);
+create table if not exists metrics_hours (
+  hour text primary key,      -- час по UTC: 2026-12-08T21
+  day text not null,          -- местный день владельца
+  samples integer not null default 0, cpu_sum real not null default 0, cpu_max real not null default 0,
+  mem_max real not null default 0, load_max real not null default 0,
+  reqs integer not null default 0, err5xx integer not null default 0, ms_sum real not null default 0, ms_n integer not null default 0,
+  app_out integer not null default 0, app_in integer not null default 0,  -- ответы и запросы приложения, байты до сжатия
+  net_tx integer not null default 0, net_rx integer not null default 0   -- сетевой интерфейс сервера целиком
+);
+create index if not exists metrics_hours_day on metrics_hours (day);
+create table if not exists traffic_days (
+  day text not null, host text not null, cat text not null,
+  reqs integer not null default 0, out_bytes integer not null default 0, in_bytes integer not null default 0,
+  bot_reqs integer not null default 0, bot_out integer not null default 0,
+  primary key (day, host, cat)
+);
 create table if not exists reminders_sent (
   expense_id integer not null,
   due_date text not null,

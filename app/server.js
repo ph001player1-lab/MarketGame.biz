@@ -62,7 +62,7 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
 
   const metrics = createMetrics({
     db, dataDir: cfg.dataDir || os.tmpdir(), repoDir: path.join(ROOT, '..'), siteUrl: cfg.siteUrl, staffUrl: cfg.staffUrl,
-    bot, usage, consultant, dailyChats: cfg.dailyChats, log
+    bot, usage, consultant, dailyChats: cfg.dailyChats, timeZone: cfg.timeZone, log
   });
 
   const setup = createSetup({
@@ -243,6 +243,11 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
       return send(res, 200, { model: botcfg.model() });
     }
     if (p === '/server' && req.method === 'GET') return send(res, 200, metrics.snapshot());
+    if (p === '/server/limit' && req.method === 'POST') {
+      const body = await readJson(req, 1024);
+      try { metrics.setLimit(body.gb); } catch (err) { throw new HttpError(400, 'bad_limit', err.message); }
+      return send(res, 200, metrics.snapshot());
+    }
     // ---------- прайс ----------
     if (p === '/prices' && req.method === 'GET') return send(res, 200, { prices: botcfg.prices(), currencies: Object.keys(CURRENCIES) });
     if (p === '/prices' && req.method === 'POST') {
@@ -293,7 +298,12 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
     const url = new URL(req.url, 'http://x');
     const staff = isStaffHost(req);
     const t0 = Date.now();
-    res.on('finish', () => metrics.request(Date.now() - t0, res.statusCode, url.pathname));
+    const sock = req.socket, w0 = sock.bytesWritten;
+    res.on('finish', () => metrics.request({
+      ms: Date.now() - t0, status: res.statusCode, path: url.pathname, host: req.headers.host, ua: req.headers['user-agent'],
+      out: sock.bytesWritten - w0,
+      inb: (Number(req.headers['content-length']) || 0) + req.rawHeaders.reduce((n, h) => n + h.length + 2, 0) + req.url.length + 16
+    }));
     try {
       if (staff && url.pathname.startsWith('/api/portal/')) return await portalApi(req, res, url);
       if (!staff && url.pathname.startsWith('/api/')) return await siteApi(req, res, url);

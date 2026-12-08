@@ -12,7 +12,7 @@ import { createExpenses, addMonths, localNow, daysBetween } from '../lib/expense
 import { createConsultant, quote } from '../lib/consultant.js';
 import { createBotConfig } from '../lib/botconfig.js';
 import { createUsage } from '../lib/usage.js';
-import { createMetrics } from '../lib/metrics.js';
+import { createMetrics, parseNetDev } from '../lib/metrics.js';
 import { createApp } from '../server.js';
 
 const quiet = { info() {}, warn() {}, error() {} };
@@ -303,7 +303,36 @@ test('server panel: lamps, red lamp goes to Telegram at most once an hour', asyn
   assert.equal(await m.alerts(), 2);
   assert.match(notes.join('\n'), /Сервер: НЕТ TELEGRAM/);
   assert.equal(await m.alerts(), 0, 'повтор не раньше чем через час');
-  m.stop();
+
+  // Трафик: ответы приложения по сайтам и разделам, боты отдельно
+  const s2 = setup();
+  const m2 = createMetrics({ db: s2.db, dataDir: s2.dir, repoDir: s2.dir, siteUrl: 'https://marketgame.biz', staffUrl: 'https://staff.marketgame.biz', bot: fakeBot, usage,
+    consultant: { enabled: () => true, model: () => 'claude-sonnet-5-5' }, dailyChats: 10, timeZone: 'Asia/Bangkok', log: quiet });
+  m2.request({ ms: 3, status: 200, path: '/vendor/three.min.js', host: 'marketgame.biz', out: 600_000, inb: 400, ua: 'Mozilla/5.0' });
+  m2.request({ ms: 2, status: 200, path: '/', host: 'www.marketgame.biz:443', out: 30_000, inb: 300, ua: 'Googlebot/2.1' });
+  m2.request({ ms: 9, status: 200, path: '/api/portal/server', host: 'staff.marketgame.biz', out: 10_000, inb: 500, ua: 'Mozilla/5.0' });
+  m2.request({ ms: 1, status: 404, path: '/wp-login.php', host: '1.2.3.4', out: 200, inb: 200, ua: 'zgrab' });
+  const tr = m2.snapshot().traffic;
+  assert.equal(tr.app.reqs, 4);
+  assert.equal(tr.app.out, 640_200);
+  assert.deepEqual(tr.app.byCat.map((c) => c.id), ['engine', 'pages', 'portal_api', 'other']);
+  assert.deepEqual(tr.app.byHost.map((h) => [h.id, h.reqs]), [['marketgame.biz', 2], ['staff.marketgame.biz', 1], ['other', 1]]);
+  assert.equal(tr.app.bots.reqs, 1);
+  assert.equal(tr.days.length >= 28, true);
+  assert.equal(tr.limitGb, 0);
+  m2.setLimit(500);
+  assert.equal(m2.snapshot().traffic.limitGb, 500);
+  assert.throws(() => m2.setLimit(-1), /Лимит/);
+  const lh = m2.snapshot().lastHour;
+  assert.equal(lh.length, 60);
+  assert.equal(lh[59], 4);
+  assert.equal(m2.snapshot().load.length, 1, 'только дни с начала учёта');
+  assert.deepEqual(parseNetDev(`Inter-| Receive | Transmit
+ face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed
+    lo: 500 1 0 0 0 0 0 0 500 1 0 0 0 0 0 0
+  eth0: 1000 5 0 0 0 0 0 0 7000 9 0 0 0 0 0 0
+docker0: 50 1 0 0 0 0 0 0 60 1 0 0 0 0 0 0`), { rx: 1000, tx: 7000 });
+  m.stop(); m2.stop();
 });
 
 test('consultant: refusal and API errors', async () => {

@@ -216,6 +216,48 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
 .tl small{display:block;color:var(--k-mute);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
 .tl b{color:var(--k-green);font-size:15px;overflow-wrap:anywhere}
 .tl b.amber{color:var(--k-amber)}.tl b.red{color:var(--k-red)}.tl b.dim{color:var(--k-mute)}
+.tl--wide{grid-column:1/-1}
+.tl--wide svg{display:block;width:100%;height:40px;margin-top:4px}
+.ck__sub{color:var(--k-cyan);font-size:11.5px;letter-spacing:.12em;margin:16px 0 8px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ck__sub span{color:var(--k-mute);letter-spacing:0;font-size:12px}
+.fuel__top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.fuel__v{font-size:24px;color:var(--k-green);font-weight:800}
+.fuel__p{color:var(--k-green);font-weight:800}
+.fuel__bar{position:relative;height:18px;border-radius:4px;border:1px solid var(--k-line);margin:8px 0 4px;background:linear-gradient(90deg,#0C1A11 0 70%,#2B2208 70% 90%,#2C100D 90%)}
+.fuel__bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#1E9E52,#3CF07F);border-radius:3px;min-width:2px}
+.fuel__bar u{position:absolute;top:-5px;bottom:-5px;border-left:2px dashed #E8EEF3}
+.fuel__bar u::after{content:"прогноз";position:absolute;top:100%;left:4px;font-size:10px;color:#E8EEF3;text-decoration:none;white-space:nowrap}
+.fuel__sc{display:flex;justify-content:space-between;color:var(--k-mute);font-size:11px;margin-top:10px}
+.vb{display:flex;align-items:flex-end;gap:3px;height:120px;border-bottom:1px solid var(--k-line)}
+.vb>div{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end}
+.vb span{display:block;min-height:0}
+.vb .o{background:#46C8F0;border-radius:2px 2px 0 0}
+.vb .i{background:#5B6675}
+.vb .f{border-bottom:1px dashed #2A3542}
+.vl{display:flex;gap:3px;margin-top:3px}
+.vl span{flex:1;min-width:0;text-align:center;font-size:10px;color:var(--k-mute)}
+.lg{display:flex;gap:12px;color:var(--k-mute);font-size:11.5px}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.hr{display:grid;gap:8px}
+.hr>div{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(90px,2fr) 78px 46px;gap:10px;align-items:center;font-size:13px}
+.hr .bar{height:9px;background:#18202A;border-radius:5px;overflow:hidden}
+.hr .bar i{display:block;height:100%;background:#46C8F0;border-radius:5px;min-width:2px}
+.hr b{color:var(--k-green);font-size:12.5px;text-align:right;white-space:nowrap}
+.hr small{color:var(--k-mute);text-align:right}
+.ck__note{color:var(--k-mute);font-size:12px;margin:8px 0 0}
+.ck__lim{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;color:var(--k-mute);font-size:12.5px}
+.ck__lim input{width:96px;background:#0A0D12;border:1px solid var(--k-line);color:var(--k-txt);border-radius:6px;padding:5px 8px;font:inherit}
+.ck__lim button{background:#13202B;border:1px solid #2A3A4A;color:var(--k-cyan);border-radius:6px;padding:5px 10px;font:inherit;cursor:pointer}
+.ck__scroll{overflow-x:auto}
+.ldt{width:100%;border-collapse:collapse;font-size:12.5px;min-width:620px}
+.ldt th{color:var(--k-mute);font-weight:600;text-align:right;padding:5px 6px;border-bottom:1px solid var(--k-line);font-size:11px;letter-spacing:.05em;text-transform:uppercase}
+.ldt td{text-align:right;padding:5px 6px;border-bottom:1px solid #151C25;color:var(--k-txt);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ldt th:first-child,.ldt td:first-child{text-align:left}
+.ldt .amber{color:var(--k-amber)}.ldt .red{color:var(--k-red)}.ldt .dim{color:#4A5562}
+.ldt .cb{display:inline-block;width:60px;height:7px;background:#18202A;border-radius:4px;overflow:hidden;vertical-align:middle;margin-right:6px;position:relative}
+.ldt .cb i{position:absolute;left:0;top:0;bottom:0;background:#46C8F0}
+.ldt .cb u{position:absolute;top:-1px;bottom:-1px;border-left:2px solid var(--k-amber)}
+@media(max-width:560px){.hr>div{grid-template-columns:minmax(0,1fr) 70px 40px}.hr .bar{grid-column:1/-1;grid-row:2}}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:10px;font-weight:700;z-index:40}
 </style>
 </head>
@@ -783,7 +825,62 @@ function spark(list, max = 100, title = '1 ч') {
   return `<span class="spark"><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="#46C8F0" stroke-width="1.3"/></svg>${title}</span>`;
 }
 const tile = (label, value, cls = '') => `<div class="tl"><small>${esc(label)}</small><b class="${cls}">${esc(value)}</b></div>`;
+const vol = (n) => { const v = Number(n) || 0; if (v >= GB) return (v / GB).toFixed(1).replace('.', ',') + ' ГБ'; if (v >= MB) return (v / MB).toFixed(v < 10 * MB ? 1 : 0).replace('.', ',') + ' МБ'; if (v >= 1024) return Math.round(v / 1024) + ' КБ'; return v + ' Б'; };
+const MONTH_NOM = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+const pctTxt = (x) => (x >= .1 ? Math.round(x * 100) : (x * 100).toFixed(1).replace('.', ',')) + '%';
+function hrows(list) {
+  if (!list.length) return '<p class="ck__note">Пока нет данных — появятся через минуту после первых запросов.</p>';
+  return `<div class="hr">${list.map((r) => `<div><span>${esc(r.label)}</span><span class="bar"><i style="width:${Math.max(.5, r.share * 100).toFixed(1)}%"></i></span><b>${vol(r.out)}</b><small>${pctTxt(r.share)}</small></div>`).join('')}</div>`;
+}
+function trafficSection(tr) {
+  const [y, mo] = tr.month.split('-').map(Number);
+  const lim = tr.limitGb * GB;
+  const used = lim ? tr.out / lim : 0, fc = lim ? tr.forecast / lim : 0;
+  const maxDay = Math.max(1, ...tr.days.map((x) => x.tx + x.rx));
+  const since = tr.since > tr.month + '-01' ? ` · учёт с ${Number(tr.since.slice(8))} ${MONTHS[Number(tr.since.slice(5, 7)) - 1]}` : '';
+  const upDown = (r) => `↑ ${vol(r.tx)} · ↓ ${vol(r.rx)}`;
+  return `<div class="ck__sec"><div class="ck__h"><b>ТОПЛИВО · ТРАФИК ЗА ${MONTH_NOM[mo - 1].toUpperCase()}</b><span>весь сервер, считаем исходящий${since}</span></div>
+    <div class="fuel__top"><span class="fuel__v">${vol(tr.out)}${lim ? ` / ${tr.limitGb} ГБ` : ''}</span><span class="fuel__p">${lim ? pctTxt(used) : 'лимит тарифа не задан'}</span></div>
+    ${lim ? `<div class="fuel__bar" role="img" aria-label="Израсходовано ${pctTxt(used)}, прогноз ${pctTxt(fc)}"><i style="width:${Math.min(100, used * 100).toFixed(1)}%"></i><u style="left:${Math.min(99.5, fc * 100).toFixed(1)}%"></u></div>
+      <div class="fuel__sc"><span>0</span><span>${Math.round(tr.limitGb / 2)}</span><span>${tr.limitGb} ГБ</span></div>` : ''}
+    <div class="tiles" style="margin-top:10px">
+      ${tile('Исходящий за месяц', vol(tr.out))}${tile('Входящий за месяц', vol(tr.in))}
+      ${tile('Сегодня', upDown(tr.today))}${tile('Вчера', upDown(tr.yesterday))}
+      ${tile('В среднем в день (7 дней)', vol(tr.avg))}${tile('Прогноз до конца месяца', vol(tr.forecast) + (lim ? ' · ' + pctTxt(fc) : ''), lim && fc >= 1 ? 'red' : lim && fc >= .85 ? 'amber' : '')}
+    </div>
+    <div class="ck__sub">ПО ДНЯМ<span class="lg"><span><i style="background:#46C8F0"></i>Исходящий</span><span><i style="background:#5B6675"></i>Входящий</span></span></div>
+    <div class="vb" role="img" aria-label="Трафик по дням">${tr.days.map((x) => x.future ? '<div><span class="f"></span></div>'
+      : `<div title="${Number(x.day.slice(8))}: ${upDown(x)}"><span class="o" style="height:${(x.tx / maxDay * 100).toFixed(1)}%"></span><span class="i" style="height:${(x.rx / maxDay * 100).toFixed(1)}%"></span></div>`).join('')}</div>
+    <div class="vl">${tr.days.map((x, i) => `<span>${i % 4 === 0 ? i + 1 : ''}</span>`).join('')}</div>
+    <div class="ck__sub">НА ЧТО УШЛО<span>ответы сайта и портала до сжатия, с 1-го числа · ${vol(tr.app.out)}</span></div>
+    ${hrows(tr.app.byCat)}
+    ${tr.app.bots.reqs ? `<p class="ck__note">Из них поисковики и боты: ${vol(tr.app.bots.out)} (${tr.app.bots.reqs.toLocaleString('ru-RU')} запросов, ${pctTxt(tr.app.bots.share)}).</p>` : ''}
+    <div class="ck__sub">ПО САЙТАМ<span>${tr.app.reqs.toLocaleString('ru-RU')} запросов</span></div>
+    ${hrows(tr.app.byHost)}
+    <p class="ck__note">Сервер целиком — по сетевой карте: сюда входят и обновления системы, и запросы к Claude и Telegram. Ответы сайта и портала считает само приложение, до сжатия.</p>
+    <form class="ck__lim" id="limForm"><label for="limGb">Лимит трафика по тарифу, ГБ в месяц</label><input id="limGb" type="number" min="0" step="1" value="${tr.limitGb || ''}" placeholder="нет"><button type="submit">Сохранить</button><span>0 или пусто — без лимита</span></form>
+  </div>`;
+}
+function loadSection(days) {
+  const fmtD = (d) => `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1].slice(0, 3)}`;
+  const cls = (v, a, r) => (v == null ? 'dim' : v >= r ? 'red' : v >= a ? 'amber' : '');
+  const rows = [...days].reverse().map((x) => `<tr><td>${fmtD(x.day)}</td>
+    <td>${x.cpuAvg == null ? '<span class="dim">—</span>' : `<span class="cb"><i style="width:${Math.min(100, x.cpuAvg).toFixed(0)}%"></i><u style="left:${Math.min(98, x.cpuMax).toFixed(0)}%"></u></span><span class="${cls(x.cpuMax, 75, 90)}">${num(x.cpuAvg, 0)}% · пик ${num(x.cpuMax, 0)}%</span>`}</td>
+    <td class="${cls(x.memMax, 85, 93)}">${x.memMax == null ? '—' : num(x.memMax, 0) + '%'}</td>
+    <td class="${x.loadMax == null ? 'dim' : ''}">${x.loadMax == null ? '—' : num(x.loadMax, 2)}</td>
+    <td class="${x.reqs ? '' : 'dim'}">${x.reqs ? x.reqs.toLocaleString('ru-RU') : '—'}</td>
+    <td class="${x.err ? (x.err >= 20 ? 'red' : 'amber') : 'dim'}">${x.err || '—'}</td>
+    <td class="${cls(x.ms, 600, 1500)}">${x.ms == null ? '—' : Math.round(x.ms) + ' мс'}</td></tr>`).join('');
+  return `<div class="ck__sec"><div class="ck__h"><b>НАГРУЗКА ПО ДНЯМ</b><span>до 14 дней · голубая полоса — средняя загрузка процессора, жёлтая черта — пик</span></div>
+    <div class="ck__scroll"><table class="ldt"><thead><tr><th>День</th><th>Процессор</th><th>Память, пик</th><th>Нагрузка, пик</th><th>Запросов</th><th>Ошибок 5xx</th><th>Отклик</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+function hourChart(list) {
+  const w = 600, h = 40, max = Math.max(1, ...list);
+  const pts = list.map((v, i) => `${(i / (list.length - 1) * w).toFixed(1)},${(h - 3 - v / max * (h - 8)).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="#46C8F0" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
 function renderServer(d) {
+  if (document.activeElement && document.activeElement.id === 'limGb') return;
   const h = d.host, e = d.engine, ai = d.ai, l = d.link;
   const lamp = (x) => `<div class="lamp lamp--${x.level}" title="${esc(x.detail || '')}">${esc(x.label)}</div>`;
   const masterW = { label: 'MASTER WARNING', level: d.master.warning ? 'warning' : 'off', detail: 'горит, если есть красная лампа' };
@@ -816,8 +913,13 @@ function renderServer(d) {
           ${tile('Запросов в минуту', num(e.rpm, 1))}${tile('Отклик (5 мин)', e.resp.avg == null ? 'нет запросов' : `${e.resp.avg} мс · макс ${e.resp.max}`, respCls)}
           ${tile('Ошибки 5xx (5 мин)', String(e.err5xx), e.err5xx >= 5 ? 'red' : e.err5xx ? 'amber' : '')}${tile('Задержка цикла', num(e.lag, 1) + ' мс', e.lag > 200 ? 'amber' : '')}
           ${tile('База данных', bytes(e.db))}${tile('Node.js', e.node)}
+          ${tile('Посетителей сегодня', String(e.visitors))}${tile('Запросов сегодня', e.reqsToday.toLocaleString('ru-RU'))}
+          ${tile('Ошибок 5xx сегодня', String(e.errToday), e.errToday >= 20 ? 'red' : e.errToday ? 'amber' : '')}
+          <div class="tl tl--wide"><small>Запросы за последний час · по минутам, пик ${Math.max(...d.lastHour)}</small>${hourChart(d.lastHour)}</div>
         </div>
       </div></div>
+    ${trafficSection(d.traffic)}
+    ${loadSection(d.load)}
     <div class="ck__sec"><div class="ck__h"><b>ИИ · CLAUDE</b><span>${ai.enabled ? 'ключ есть' : 'нет ключа — на сайте простой сценарий с формой'}</span></div>
       <div class="ck__eng">
         <div class="gauges">
@@ -836,6 +938,13 @@ function renderServer(d) {
         ${tile('HTTPS-сертификат', l.certDays == null ? 'проверяется' : `ещё ${l.certDays} дн.`, l.certDays == null ? 'dim' : l.certDays < 7 ? 'red' : l.certDays < 20 ? 'amber' : '')}
       </div></div>`;
 }
+
+$('#cockpit').addEventListener('submit', async (e) => {
+  if (e.target.id !== 'limForm') return;
+  e.preventDefault();
+  const input = e.target.querySelector('#limGb');
+  try { const d = await api('/server/limit', { gb: input.value || 0 }); input.blur(); renderServer(d); toast('Лимит трафика сохранён'); } catch (err) { toast(err.message); }
+});
 
 /* ---------- старт ---------- */
 async function start() {
