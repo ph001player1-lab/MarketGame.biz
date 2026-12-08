@@ -50,7 +50,7 @@ export function createDialogs({ db, bot, timeZone, staffUrl, apiKey, client: inj
   const sinceIso = (days) => new Date(Date.parse(`${addDays(today(), -(days - 1))}T00:00:00Z`) - tzOffset()).toISOString();
 
   function recordEvent(kind, vid) {
-    if (!['visit', 'open'].includes(kind) || !VID.test(String(vid || ''))) return false;
+    if (!['visit', 'open', 'city_end', 'replay'].includes(kind) || !VID.test(String(vid || ''))) return false;
     db.prepare('insert or ignore into visits (day, vid, kind) values (?, ?, ?)').run(today(), vid, kind);
     return true;
   }
@@ -92,9 +92,14 @@ export function createDialogs({ db, bot, timeZone, staffUrl, apiKey, client: inj
     for (const k of Object.keys(STATUS)) counts[k] = dialogs.filter((x) => x.status === k).length;
     const visits = db.prepare("select count(distinct vid) as n from visits where kind = 'visit' and day >= ?").get(fromDay).n;
     const opens = db.prepare("select count(distinct vid) as n from visits where kind = 'open' and day >= ?").get(fromDay).n;
+    // the opening city film: watched to the end, and pressed «watch again»
+    const watched = db.prepare("select count(distinct vid) as n from visits where kind = 'city_end' and day >= ?").get(fromDay).n;
+    const replays = db.prepare("select count(distinct vid) as n from visits where kind = 'replay' and day >= ?").get(fromDay).n;
     const formLeads = db.prepare("select count(*) as n from leads where source = 'form' and created_at >= ?").get(from).n;
     const funnel = {
       visits,
+      watched,
+      replays,
       opens,
       started: dialogs.filter((x) => x.turns > 0).length,
       mapped: dialogs.filter((x) => x.hasMap).length,

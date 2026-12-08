@@ -39,7 +39,7 @@ create table if not exists settings (key text primary key, value text);
 create table if not exists visits (
   day text not null,
   vid text not null,        -- случайный номер браузера, без IP и куки
-  kind text not null,       -- visit: открыл сайт, open: открыл чат
+  kind text not null,       -- visit: открыл сайт, open: открыл чат, city_end: досмотрел ролик, replay: пересмотрел
   primary key (day, vid, kind)
 );
 create table if not exists login_codes (

@@ -9,9 +9,10 @@
 <meta property="og:description" content="ИИ-менеджер по продажам, контент-завод, финансы из чатов. Консультант соберёт схему вашего бизнеса за пять минут.">
 <meta property="og:type" content="website">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/city.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@500;700&family=Cormorant+SC:wght@600;700&family=Manrope:wght@400;500;600;700;800&family=Press+Start+2P&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@500;700&family=Commissioner:wght@400;600;700;800&family=Cormorant+SC:wght@600;700&family=Manrope:wght@400;500;600;700;800&family=Press+Start+2P&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE occasion: the site is a game you play before you buy; playful, but every number reads as real work
    IDEA a business sim: the demo rental office on an island, staff walking, HUD with clock, cash and alerts, roles to play
@@ -258,8 +259,10 @@ details p{color:var(--mute);margin:0 0 16px}
 .hero__in{max-width:1240px;margin-inline:auto;display:grid;gap:clamp(24px,4vw,48px);align-items:center}
 @media(min-width:1000px){.hero__in{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}}
 /* на телефоне схема — сразу под заголовком, в первом экране */
-@media(max-width:999px){.hero__in{display:flex;flex-direction:column;gap:0}.hero__text{display:contents}.hero h1{order:1;margin-bottom:16px}.scheme{order:2}.hero__text>p{order:3;margin-top:22px}.hero .btns{order:4}.proof{order:5}}
-.hero h1{font-family:Unbounded,Manrope,sans-serif;font-size:clamp(28px,3.4vw,46px);font-weight:700;line-height:1.06}
+/* the hero title is an h2 under the city: no extra h2 margin */
+.hero .hero__h{margin-bottom:0}
+@media(max-width:999px){.hero__in{display:flex;flex-direction:column;gap:0}.hero__text{display:contents}.hero .hero__h{order:1;margin-bottom:16px}.scheme{order:2}.hero__text>p{order:3;margin-top:22px}.hero .btns{order:4}.proof{order:5}}
+.hero .hero__h{font-family:Unbounded,Manrope,sans-serif;font-size:clamp(28px,3.4vw,46px);font-weight:700;line-height:1.06}
 .hero__text>p{font-size:clamp(17px,1.5vw,19.5px);color:var(--mute);margin:18px 0 22px;max-width:46ch}
 .btn--line{background:transparent;color:var(--ink);border-color:var(--ink)}
 .btn--line:hover{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -454,10 +457,49 @@ details p{color:var(--mute);margin:0 0 16px}
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="person" viewBox="0 0 16 20"><circle cx="8" cy="5" r="4"/><path d="M1 19.5C1 14 4 11 8 11s7 3 7 8.5Z"/></symbol></svg>
 
+<section class="c3 c3-band" id="intro" aria-labelledby="c3-h">
+  <div class="c3-wrap">
+    <div class="c3-head">
+      <h1 id="c3-h">Сейчас ИИ внедряют все. Почему? <span>Это влияет на прибыль.</span></h1>
+      <div class="c3-profit" aria-live="polite">
+        <div><small>Прибыль в месяц · пример</small>
+          <div class="c3-pnum"><b id="c3-pv">5,0 млн ₽</b><span class="c3-chip" id="c3-pm">×1,0</span></div>
+          <div class="c3-why" id="c3-pw">до автоматизации</div></div>
+        <div class="c3-bars" id="c3-bars" aria-hidden="true"></div>
+      </div>
+    </div>
+    <div class="c3-stage" id="c3-stage">
+      <canvas id="c3-cv" aria-label="Изометрический город: инженер с андроидами по очереди прокачивает шесть процессов бизнеса"></canvas>
+      <div class="c3-veil" id="c3-veil"></div>
+      <div class="c3-load" id="c3-load">Загружаю город…</div>
+      <div class="c3-clock" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.2" r="7.6"/><path d="M12 9.2v4.2l2.8 1.7"/><path d="M3.6 6.4 6.8 3.6M20.4 6.4l-3.2-2.8"/><path d="M6.6 19.4 5.2 21.2M17.4 19.4l1.4 1.8"/></svg><span id="c3-clock">17:20</span></div>
+      <div class="c3-bar">
+        <button class="c3-mini" type="button" data-bot data-track="cta-bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12z"/></svg><span class="c3-f">Поговорить с ИИ‑консультантом</span><span class="c3-s">Поговорить с ИИ</span></button>
+        <button class="c3-redo" id="c3-restart" type="button" aria-label="Смотреть с начала" title="С начала" data-track="replay-bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg></button>
+      </div>
+      <div class="c3-bumper" id="c3-bumper" hidden></div>
+      <div class="c3-crash" id="c3-crash" hidden></div>
+      <div class="c3-fly" id="c3-fly" hidden aria-hidden="true"><canvas id="c3-dancer"></canvas><div class="c3-say">Нажми, поговорим?</div></div>
+      <div class="c3-end" id="c3-end" hidden>
+        <div class="c3-bot" id="c3-slot" aria-hidden="true"></div>
+        <div class="c3-endbox" id="c3-endbox">
+          <h2>Хотите такой же рост в своём бизнесе?</h2>
+          <p>Разберём ваши процессы и покажем на ваших цифрах, что ИИ ускорит первым.</p>
+          <button class="c3-cta" id="c3-cta" type="button" data-bot data-track="cta">Поговорить с ИИ‑консультантом</button>
+          <button class="c3-again" id="c3-again" type="button" data-track="replay">↺ Посмотреть ещё раз</button>
+          <div class="c3-auto" id="c3-auto" hidden aria-live="off">Повтор ролика через <b id="c3-autoN">15</b> сек</div>
+        </div>
+      </div>
+    </div>
+    <div class="c3-cards" id="c3-cards"></div>
+    <p class="c3-note">Пример условного бизнеса: цифры иллюстративные, в реальном проекте считаем по вашим данным.</p>
+  </div>
+</section>
+
 <section class="hero" aria-labelledby="h1">
   <div class="hero__in">
     <div class="hero__text">
-      <h1 id="h1">Один сильный человек вместо отдела. Остальное делает ИИ.</h1>
+      <h2 id="h1" class="hero__h">Один сильный человек вместо отдела. Остальное делает ИИ.</h2>
       <p>Автоматизируем маркетинг, продажи, финансы и другие процессы малого и среднего бизнеса. Вам больше не нужно искать штат — только одного толкового человека на каждый процесс.</p>
       <div class="btns"><button class="btn" type="button" data-bot>Поговорить с консультантом</button><button class="btn btn--line" type="button" data-bot="map">Схема вашего бизнеса</button></div>
       <ul class="proof"><li>ИИ-менеджер учит новый скрипт продаж за один день</li><li>Сотрудники работают в привычных WhatsApp и Telegram</li><li>Данные — на отдельном сервере вашего бизнеса</li></ul>
@@ -656,6 +698,8 @@ details p{color:var(--mute);margin:0 0 16px}
 
 
 
+<script src="/vendor/three.min.js" defer></script>
+<script src="/city.js" defer></script>
 <script src="/site.js" defer></script>
 <script src="/game.js" defer></script>
 </body>

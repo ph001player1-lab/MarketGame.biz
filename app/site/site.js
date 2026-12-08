@@ -343,9 +343,9 @@ autoplay(scheme,()=>setMode(scheme.dataset.mode==='now'?'ai':'now'),3400,scheme.
 }
 
 /* плавающая кнопка консультанта не нужна, пока видна игра: там своя */
-/* плавающая кнопка не нужна, пока видны первый экран или игра: там свои кнопки */
+/* плавающая кнопка не нужна, пока видны ролик-город, первый экран или игра: там свои кнопки */
 let gameSeen=true;const seen=new Map();
 const io=new IntersectionObserver((en)=>{en.forEach((e)=>seen.set(e.target,e.isIntersecting));gameSeen=[...seen.values()].some(Boolean);launch.hidden=gameSeen||!bot.hidden;},{threshold:.25});
-io.observe($('#game'));io.observe($('.hero'));
+io.observe($('#game'));io.observe($('.hero'));if($('#intro'))io.observe($('#intro'));
 window.MG={autoplay,openBot,reduce,esc,wait,fmt};
 }

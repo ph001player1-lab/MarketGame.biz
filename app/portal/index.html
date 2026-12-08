@@ -428,6 +428,8 @@ function renderDialogs() {
   for (const b of document.querySelectorAll('[data-days]')) b.setAttribute('aria-pressed', String(+b.dataset.days === DLG.days));
   $('#funnel').innerHTML = [
     ['Открыли сайт', f.visits, ''],
+    ['Досмотрели ролик', f.watched, pct(f.watched, f.visits) + ' от посетителей'],
+    ['Пересмотрели ролик', f.replays, pct(f.replays, f.visits) + ' от посетителей'],
     ['Открыли чат', f.opens, pct(f.opens, f.visits) + ' от посетителей'],
     ['Начали разговор', f.started, pct(f.started, f.visits) + ' от посетителей'],
     ['Схема собрана', f.mapped, pct(f.mapped, f.started) + ' от разговоров'],

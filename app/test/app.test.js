@@ -365,6 +365,8 @@ test('dialogs: funnel, statuses, owner takes over, visitor sees the reply, bot r
 
   for (const vid of ['visitor-aaaa1', 'visitor-bbbb2']) await request(port, { method: 'POST', host: site, path: '/api/event', body: { kind: 'visit', vid } });
   await request(port, { method: 'POST', host: site, path: '/api/event', body: { kind: 'open', vid: 'visitor-aaaa1' } });
+  for (const kind of ['city_end', 'replay', 'replay']) await request(port, { method: 'POST', host: site, path: '/api/event', body: { kind, vid: 'visitor-bbbb2' } });
+  await request(port, { method: 'POST', host: site, path: '/api/event', body: { kind: 'skip', vid: 'visitor-bbbb2' } });
   await request(port, { method: 'POST', host: site, path: '/api/event', body: { kind: 'visit', vid: 'bad id!' } });
   let r = await request(port, { method: 'POST', host: site, path: '/api/chat', body: { text: 'У нас автомойка' } });
   const chatId = r.json.chatId;
@@ -377,7 +379,7 @@ test('dialogs: funnel, statuses, owner takes over, visitor sees the reply, bot r
   const ck = r.headers['set-cookie'][0].split(';')[0];
 
   r = await request(port, { host: staff, path: '/api/portal/dialogs?days=1', cookie: ck });
-  assert.deepEqual(r.json.funnel, { visits: 2, opens: 1, started: 1, mapped: 0, leads: 0 });
+  assert.deepEqual(r.json.funnel, { visits: 2, watched: 1, replays: 1, opens: 1, started: 1, mapped: 0, leads: 0 });
   assert.equal(r.json.dialogs[0].status, 'live');
   assert.equal(r.json.counts.live, 1);
 
