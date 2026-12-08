@@ -1019,7 +1019,7 @@ function emojiBubble(kinds, w) {
 }
 const heartTex = canvasTex(128, 128, (g) => { g.fillStyle = '#FF3B5C'; heartPath(g, 64, 66, 44); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(46, 50, 10, 6, -.6, 0, 7); g.fill(); });
 const HEARTS = [...Array(8)].map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({map: heartTex, transparent: true, depthWrite: false, toneMapped: false})); s.visible = false; SUPER.add(s); return s; });
-const OB = {help: bubble('Помогите!', '#2A2D36', 1.4), price: bubble('Это будет стоить столько денег', '#4D6BFF', 1.3), contract: bubble('Договорились!', '#FF6B4A', 1.4), noMoney: bubble('Денег нет', '#8C7A5E', 1.4), sigh: emojiBubble(['sad'], 2.2), profit: bubble('Ваша прибыль!', '#E3A93F', 1.4), wow: emojiBubble(['money', 'hearts'], 3.6)};
+const OB = {help: bubble('Помогите!', '#2A2D36', 1.4), price: bubble('Это будет стоить столько денег', '#4D6BFF', 1.3), contract: bubble('Договорились!', '#1FA35C', 1.4), noMoney: bubble('Денег нет', '#8C7A5E', 1.4), sigh: emojiBubble(['sad'], 2.2), profit: bubble('Ваша прибыль!', '#E3A93F', 1.4), wow: emojiBubble(['money', 'hearts'], 3.6)};
 const SPARK = (() => { const g = grp(); const parts = []; for (let i = 0; i < 18; i++) { const s = glow(i % 2 ? '#FFE27A' : '#9CF0A6', .5, 0, 0, 0, g, 0, 0, 1); s.userData.v = new THREE.Vector3(rnd() - .5, rnd() * .8 + .3, rnd() - .5).normalize().multiplyScalar(1.4 + rnd() * 1.4); parts.push(s); } g.visible = false; return {g, parts}; })();
 const STAND = V3(23.5, 6.7), KIOSK_WIN = V3(23.5, 5.8), BANK_MEET = V3(22.9, 6.75);
 const CONTRACT = grp(); CONTRACT.scale.setScalar(2.4); CONTRACT.visible = false;
