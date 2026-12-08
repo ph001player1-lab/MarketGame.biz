@@ -49,9 +49,10 @@
 .c3-end::before{content:"";position:absolute;left:0;right:0;top:0;height:14px;background:linear-gradient(#D2AE86,#A9805A);box-shadow:0 4px 0 rgba(90,60,30,.12)}
 .c3-end::after{content:"";position:absolute;left:0;right:0;top:14px;height:26px;background:repeating-linear-gradient(90deg,rgba(169,128,90,.35) 0 10px,transparent 10px 90px);pointer-events:none}
 .c3-bot{flex:none;width:clamp(180px,24vw,340px);height:clamp(250px,36vw,480px)}
-.c3-endbox{max-width:600px;display:flex;flex-direction:column;align-items:flex-start;gap:14px;text-align:left;opacity:0;transform:translateY(14px);transition:opacity .5s ease,transform .5s ease}
+.c3-endbox{max-width:640px;display:flex;flex-direction:column;align-items:flex-start;gap:14px;text-align:left;opacity:0;transform:translateY(14px);transition:opacity .5s ease,transform .5s ease}
 .c3-endbox.on{opacity:1;transform:none}
-.c3-endbox h2{margin:0;font-size:clamp(28px,4vw,54px);line-height:1.08;letter-spacing:-.02em}
+.c3-endbox h2{margin:0;font-size:clamp(24px,2.9vw,40px);line-height:1.1;letter-spacing:-.02em;text-wrap:pretty}
+.c3-endbox h2 span{color:var(--c3-coral)}
 .c3-endbox p{margin:0;color:var(--c3-muted);max-width:30em;font-size:clamp(15px,1.4vw,18px)}
 .c3-fly{position:absolute;left:0;top:0;z-index:5;pointer-events:none;transform-origin:0 0}
 .c3-fly canvas{display:block;width:100%;height:100%}
@@ -70,10 +71,16 @@
 @media (prefers-reduced-motion:reduce){.c3-fly.landed .c3-say{animation:none}
 .c3-stage.shake{animation:none}
 .c3-endbox{transition:none}}
+@media(max-height:520px) and (min-width:641px){.c3-endbox{gap:6px}
+.c3-endbox h2{font-size:19px;line-height:1.15}
+.c3-endbox p{display:none}
+.c3-cta{min-height:44px;padding:6px 18px;font-size:15px}
+.c3-again{padding:2px 0;font-size:14px}
+.c3-auto{font-size:12.5px}}
 @media(max-width:640px){.c3-end{gap:8px;padding:12px}
 .c3-bot{width:96px;height:150px}
 .c3-endbox{gap:8px}
-.c3-endbox h2{font-size:21px}
+.c3-endbox h2{font-size:18px;line-height:1.15}
 .c3-endbox p{display:none}
 .c3-cta{min-height:48px;padding:6px 12px;font-size:15px}
 .c3-again{padding:4px 0;font-size:14px}
