@@ -18,7 +18,7 @@
 .c3-why{font-size:13px;font-weight:600;color:var(--c3-muted);white-space:nowrap}
 .c3-bars{display:flex;align-items:flex-end;gap:4px;height:58px}
 .c3-bars i{width:9px;border-radius:3px;background:#C9BFAE;transform-origin:bottom;transition:transform .5s cubic-bezier(.3,1.6,.5,1),opacity .3s}
-.c3-stage{position:relative;border-radius:28px;overflow:hidden;background:#EFE7D8;border:1px solid #E3D9C9;box-shadow:inset 0 2px 0 #fff,0 8px 0 #E0D4C0,0 34px 50px -26px rgba(90,70,40,.4);height:clamp(380px,54vw,760px)}
+.c3-stage{position:relative;border-radius:28px;overflow:hidden;background:#EFE7D8;border:1px solid #E3D9C9;box-shadow:inset 0 2px 0 #fff,0 8px 0 #E0D4C0,0 34px 50px -26px rgba(90,70,40,.4);height:clamp(380px,46vw,720px)}
 .c3-clock{position:absolute;left:14px;bottom:14px;z-index:6;display:flex;align-items:center;gap:7px;height:36px;border-radius:12px;background:rgba(255,252,247,.92);color:var(--c3-ink);font:700 14px Commissioner,sans-serif;padding:0 12px 0 9px;box-shadow:0 4px 0 rgba(0,0,0,.12);font-variant-numeric:tabular-nums}
 .c3-stage.done .c3-clock{opacity:0;transition:opacity .4s}
 .c3-clock svg{width:20px;height:20px;flex:none;transform-origin:50% 60%}
@@ -93,6 +93,22 @@
 .c3-m.on .c3-a{transform:none}
 .c3-note{margin:0;font-size:13px;color:var(--c3-muted)}
 @media(max-width:900px){.c3-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.c3-main{display:grid;gap:12px;grid-template-areas:"stage" "cards"}
+.c3-main>.c3-stage{grid-area:stage}
+.c3-main>.c3-cards{grid-area:cards}
+@media(min-width:900px),(orientation:landscape) and (min-width:560px){.c3-main{grid-template-columns:minmax(150px,240px) minmax(0,1fr);grid-template-areas:"cards stage";gap:16px}
+.c3-main>.c3-cards{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(6,minmax(0,1fr));gap:8px}
+.c3-card{gap:4px;min-height:0}
+.c3-m{height:auto;flex:1;min-height:36px}}
+@media(orientation:landscape) and (min-width:560px) and (max-width:899px){.c3-main{grid-template-columns:minmax(140px,170px) minmax(0,1fr);gap:10px}
+.c3-stage{height:min(80vh,440px);border-radius:20px}
+.c3-main>.c3-cards{gap:5px}
+.c3-card{gap:2px}
+.c3-card .c3-t{font-size:11px;line-height:1.2}
+.c3-m{min-height:24px;padding:0 8px;border-radius:9px}
+.c3-m .c3-a{padding:0 8px;border-radius:9px}
+.c3-m b{font-size:11px}
+.c3-m span{display:none}}
 @media(max-width:560px){.c3-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
 .c3-stage{height:clamp(300px,82vw,420px);border-radius:20px}
 .c3-profit{width:100%;justify-content:space-between}}

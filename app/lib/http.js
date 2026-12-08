@@ -85,10 +85,15 @@ export function serveStatic(req, res, root, urlPath) {
   try { stat = fs.statSync(file); } catch { return false; }
   if (!stat.isFile()) return false;
   const ext = path.extname(file).toLowerCase();
+  // pages, scripts and styles are checked on every visit (an unchanged file answers 304), so a new version shows at once
+  const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+  const cache = ['.html', '.js', '.css'].includes(ext) ? 'no-cache' : 'public, max-age=3600';
+  if (req.headers['if-none-match'] === etag) { res.writeHead(304, { etag, 'cache-control': cache }); res.end(); return true; }
   res.writeHead(200, {
     'content-type': MIME[ext] || 'application/octet-stream',
     'content-length': stat.size,
-    'cache-control': ext === '.html' ? 'no-cache' : 'public, max-age=3600'
+    'cache-control': cache,
+    etag
   });
   if (req.method === 'HEAD') { res.end(); return true; }
   fs.createReadStream(file).pipe(res);
