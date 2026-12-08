@@ -16,6 +16,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { now, parseJson } from './db.js';
 import { HttpError } from './http.js';
 import { ROOT } from './env.js';
+import { checkOrder } from './leads.js';
 
 export const PROCESSES = {
   sales: { ru: 'Продажи', en: 'Sales', launch: 600, monthly: 90 },
@@ -84,26 +85,27 @@ export const TOOLS = [
   },
   {
     name: 'submit_lead',
-    description: 'Отправить заявку команде Market Game. Вызывай только после того, как показал клиенту карточку (имя, контакт, процессы, цена) и он явно ответил «да».',
+    description: 'Отправить менеджеру Market Game заявку на консультацию по проекту (созвон). Обязательно: имя, контакт (телефон, WhatsApp или Telegram; MAX не принимаем) и сколько сотрудников в бизнесе. Вызывай только после того, как показал клиенту карточку со всем, что передашь (имя, контакт, сотрудники, бизнес и процессы, если известны, и что приложишь разговор), и он явно ответил «да».',
     strict: true,
     input_schema: {
       type: 'object',
       additionalProperties: false,
       properties: {
         name: { type: 'string', description: 'Как обращаться' },
-        via: { type: 'string', enum: ['telegram', 'whatsapp', 'phone', 'email', 'other'] },
-        contact: { type: 'string', description: 'Ник, номер или почта' },
+        via: { type: 'string', enum: ['telegram', 'whatsapp', 'phone'] },
+        contact: { type: 'string', description: 'Номер телефона с кодом страны или ник в Telegram' },
+        employees: { type: 'string', description: 'Сколько сотрудников в бизнесе, со слов клиента' },
         processes: { type: 'array', items: { type: 'string', enum: KEYS } },
         recommendation: nullable({ type: 'string', description: 'С чего предлагаешь начать и почему, одно предложение' }),
         comment: nullable({ type: 'string', description: 'Что ещё важно команде: просил кейс, человека, удобное время' }),
         confirmed: { type: 'boolean', description: 'Клиент явно подтвердил отправку' }
       },
-      required: ['name', 'via', 'contact', 'processes', 'recommendation', 'comment', 'confirmed']
+      required: ['name', 'via', 'contact', 'employees', 'processes', 'recommendation', 'comment', 'confirmed']
     }
   }
 ];
 
-const VIA = { telegram: 'Telegram', whatsapp: 'WhatsApp', phone: 'Телефон', email: 'Почта', other: 'Контакт' };
+const VIA = { telegram: 'Telegram', whatsapp: 'WhatsApp', phone: 'Телефон' };
 
 function mergeMap(map, input) {
   const next = { industry: map.industry || null, size: map.size || null, processes: { ...(map.processes || {}) }, pains: [...(map.pains || [])] };
@@ -191,11 +193,15 @@ export function createConsultant({ db, leads, apiKey, model, dailyChats, log = c
       const keys = (Array.isArray(input.processes) ? input.processes : []).filter((k) => PROCESSES[k]);
       const q = quote(keys);
       const map = chat.map || {};
+      const via = VIA[input.via] || String(input.via || '');
+      const size = input.employees || map.size;
+      const problem = checkOrder({ name: input.name, via, contact: input.contact, size });
+      if (problem) return JSON.stringify({ ok: false, error: `Заявка не принята: ${problem} Спроси у клиента и снова покажи карточку.` });
       try {
         const id = await leads.create({
-          name: input.name, via: VIA[input.via] || 'Контакт', contact: input.contact,
+          name: input.name, via, contact: input.contact,
           comment: input.comment, recommendation: input.recommendation,
-          industry: map.industry, size: map.size,
+          industry: map.industry, size,
           processes: keys.map((k) => PROCESSES[k].ru),
           pains: map.pains || [],
           chatId: chat.id,

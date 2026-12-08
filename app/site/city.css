@@ -25,7 +25,7 @@
 .c3-clock.ring svg{animation:c3-ring .14s linear infinite;color:var(--c3-coral)}
 @keyframes c3-ring{0%{transform:rotate(-14deg)}50%{transform:rotate(14deg)}100%{transform:rotate(-14deg)}}
 .c3-bar{position:absolute;right:14px;bottom:14px;z-index:6;display:flex;align-items:center;gap:8px}
-.c3-mini{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:12px;background:var(--c3-coral);color:#fff;font:700 14px Commissioner,sans-serif;text-decoration:none;box-shadow:0 4px 0 #B83A1C;white-space:nowrap}
+.c3-mini{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:12px;background:var(--c3-coral);color:#fff;font:700 14px Commissioner,sans-serif;text-decoration:none;border:0;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.14);white-space:nowrap}
 .c3-mini svg{width:17px;height:17px;flex:none}
 .c3-mini .c3-s{display:none}
 .c3-mini:hover{filter:brightness(1.06)}
@@ -75,7 +75,7 @@
 .c3-auto{padding-left:0;font-size:12.5px}
 .c3-say{left:0;transform:none;white-space:normal;width:96px;text-align:center;font-size:11px;padding:5px 6px}
 .c3-fly.landed .c3-say{animation:none}}
-.c3-cta{display:inline-flex;align-items:center;justify-content:center;min-height:64px;padding:0 36px;border-radius:16px;background:var(--c3-coral);color:#fff;font:800 clamp(18px,2vw,22px)/1.15 Commissioner,sans-serif;text-decoration:none;box-shadow:0 6px 0 #B83A1C;text-align:center}
+.c3-cta{display:inline-flex;align-items:center;justify-content:center;min-height:64px;padding:0 36px;border-radius:16px;background:var(--c3-coral);color:#fff;font:800 clamp(18px,2vw,22px)/1.15 Commissioner,sans-serif;text-decoration:none;border:0;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.16);text-align:center}
 .c3-cta:hover{filter:brightness(1.05)}
 .c3-cta:focus-visible,.c3-again:focus-visible{outline:3px solid #4D6BFF;outline-offset:3px}
 .c3-again{border:0;background:transparent;color:var(--c3-ink);font:700 16px Commissioner,sans-serif;padding:10px 14px;border-radius:12px;cursor:pointer;text-decoration:underline;text-underline-offset:4px}

@@ -302,12 +302,12 @@ function leadCard(l) {
   const q = l.quote && l.quote.launch ? `<small>${money(l.quote.launch)} + ${money(l.quote.monthly)}/мес</small>` : '';
   if (VIEW === 'list') {
     return `<button class="card" data-lead="${l.id}"><span class="st">${esc(statusLabel(l.status))}</span>
-      <span><b>${esc(l.name)}</b> · ${esc(l.contact)}<br><small>${esc(l.industry || '')} ${l.processes.map(esc).join(', ')}</small></span>
+      <span><b>${esc(l.name)}</b> · ${esc(l.contact)}<br><small>${esc(l.industry || '')}${!l.industry && l.size ? esc(l.size) + ' сотр.' : ''} ${l.processes.map(esc).join(', ')}</small></span>
       <small>№ ${l.id} · ${fmtTime(l.created_at)}</small></button>`;
   }
   return `<button class="card" data-lead="${l.id}"><small>№ ${l.id} · ${fmtTime(l.created_at)} · ${l.source === 'form' ? 'форма' : 'консультант'}</small>
     <b>${esc(l.name)}</b><span>${esc(l.via ? l.via + ': ' : '')}${esc(l.contact)}</span>
-    ${l.industry ? `<small>${esc(l.industry)}${l.size ? ', ' + esc(l.size) : ''}</small>` : ''}
+    ${l.industry ? `<small>${esc(l.industry)}${l.size ? ', ' + esc(l.size) : ''}</small>` : l.size ? `<small>${esc(l.size)} сотр.</small>` : ''}
     ${l.processes.length ? `<span class="chips">${l.processes.map((p) => `<span class="chip">${esc(p)}</span>`).join('')}</span>` : ''}
     ${q}${waitBadge(l)}</button>`;
 }
@@ -369,7 +369,7 @@ function renderLead(l) {
     <div class="box"><h3>Контакт</h3><dl class="kv">
       <dt>${esc(l.via || 'Контакт')}</dt><dd>${contactLink(l.via, l.contact)}</dd>
       <dt>Пришла</dt><dd>${fmtTime(l.created_at)} · ${l.source === 'form' ? 'форма на сайте' : 'консультант'}</dd>
-      ${l.industry ? `<dt>Бизнес</dt><dd>${esc(l.industry)}${l.size ? ', ' + esc(l.size) : ''}</dd>` : ''}
+      ${l.industry ? `<dt>Бизнес</dt><dd>${esc(l.industry)}${l.size ? ', ' + esc(l.size) : ''}</dd>` : ''}${!l.industry && l.size ? `<dt>Сотрудников</dt><dd>${esc(l.size)}</dd>` : ''}
       <dt>Процессы</dt><dd>${l.processes.map(esc).join(', ') || '—'}</dd>
       <dt>Набор</dt><dd>${q}</dd>
       ${l.recommendation ? `<dt>Совет</dt><dd>${esc(l.recommendation)}</dd>` : ''}

@@ -13,7 +13,7 @@ import { openDb, getSetting } from './lib/db.js';
 import { HttpError, readJson, send, cookies, cookie, clientIp, serveStatic, rateLimiter } from './lib/http.js';
 import { createBot } from './lib/telegram.js';
 import { createAuth, SESSION_COOKIE } from './lib/auth.js';
-import { createLeads, STATUSES, LOST_REASONS } from './lib/leads.js';
+import { createLeads, checkOrder, STATUSES, LOST_REASONS } from './lib/leads.js';
 import { createExpenses } from './lib/expenses.js';
 import { createConsultant, PROCESSES, quote } from './lib/consultant.js';
 import { createSetup } from './lib/setup.js';
@@ -117,9 +117,11 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
       if (body.website || (Number(body.elapsed) > 0 && Number(body.elapsed) < 2000)) return send(res, 200, { ok: true });
       if (!leadLimit(ip)) throw new HttpError(429, 'slow_down', 'Слишком много заявок. Попробуйте позже');
       const keys = (Array.isArray(body.processes) ? body.processes : []).filter((k) => PROCESSES[k]);
+      const problem = checkOrder(body);
+      if (problem) throw new HttpError(400, 'bad_lead', problem);
       try {
         const id = await leads.create({
-          name: body.name, via: body.via, contact: body.contact, comment: body.comment,
+          name: body.name, via: body.via, contact: body.contact, comment: body.comment, size: body.size,
           processes: keys.map((k) => PROCESSES[k].ru), quote: keys.length ? quote(keys) : null,
           chatId: typeof body.chatId === 'string' ? body.chatId.slice(0, 40) : null,
           source: 'form'

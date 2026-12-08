@@ -7,7 +7,7 @@ import http from 'node:http';
 import { openDb, getSetting } from '../lib/db.js';
 import { createBot } from '../lib/telegram.js';
 import { createAuth } from '../lib/auth.js';
-import { createLeads } from '../lib/leads.js';
+import { createLeads, checkOrder } from '../lib/leads.js';
 import { createExpenses, addMonths, localNow, daysBetween } from '../lib/expenses.js';
 import { createConsultant, quote } from '../lib/consultant.js';
 import { createApp } from '../server.js';
@@ -60,6 +60,19 @@ test('login: five wrong attempts burn the code', async () => {
   const wrong = code === '123456' ? '654321' : '123456';
   for (let i = 0; i < 5; i += 1) assert.throws(() => auth.verify(wrong));
   assert.throws(() => auth.verify(code), /попыток/);
+});
+
+test('leads: consultation request needs name, phone/WhatsApp/Telegram (not MAX) and team size', () => {
+  const ok = { name: 'Олег', via: 'WhatsApp', contact: '+7 900 000-00-00', size: '6–15' };
+  assert.equal(checkOrder(ok), '');
+  assert.equal(checkOrder({ ...ok, via: 'Telegram', contact: '@oleg_rent' }), '');
+  assert.match(checkOrder({ ...ok, size: '' }), /сотрудников/);
+  assert.match(checkOrder({ ...ok, contact: '+7 900' }), /номер/);
+  assert.match(checkOrder({ ...ok, via: 'MAX' }), /MAX/);
+  assert.match(checkOrder({ ...ok, contact: 'мой макс +7 900 000 00 00' }), /MAX/);
+  assert.match(checkOrder({ ...ok, via: 'Почта', contact: 'a@b.c' }), /WhatsApp, Telegram/);
+  assert.match(checkOrder({ ...ok, name: ' ' }), /обращаться/);
+  assert.equal(checkOrder({ ...ok, via: 'Telegram', contact: '@max_rent' }), '', 'a nick with max inside is fine');
 });
 
 test('leads: create notifies owner, lost needs a reason, notes log stage changes', async () => {
@@ -164,12 +177,12 @@ test('consultant: tools update the map, quote comes from code, lead only after c
       assert.equal(q.bonusGame, true);
       return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Начнём с продаж.' }] };
     },
-    () => ({ stop_reason: 'tool_use', content: [toolUse('t3', 'submit_lead', { name: 'Анна', via: 'telegram', contact: '@anna', processes: ['sales'], recommendation: null, comment: null, confirmed: false })] }),
+    () => ({ stop_reason: 'tool_use', content: [toolUse('t3', 'submit_lead', { name: 'Анна', via: 'telegram', contact: '@anna', employees: '12', processes: ['sales'], recommendation: null, comment: null, confirmed: false })] }),
     (req) => {
       assert.match(req.messages.at(-1).content[0].content, /явное «да»/);
       return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Всё верно, отправляю?' }] };
     },
-    () => ({ stop_reason: 'tool_use', content: [toolUse('t4', 'submit_lead', { name: 'Анна', via: 'telegram', contact: '@anna', processes: ['sales', 'marketing'], recommendation: 'Начать с продаж', comment: 'Хочет кейс', confirmed: true })] }),
+    () => ({ stop_reason: 'tool_use', content: [toolUse('t4', 'submit_lead', { name: 'Анна', via: 'telegram', contact: '@anna_rent', employees: '12', processes: ['sales', 'marketing'], recommendation: 'Начать с продаж', comment: 'Хочет кейс', confirmed: true })] }),
     () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Готово!' }] })
   ]);
   const c = createConsultant({ db, leads, model: 'claude-opus-5-5', dailyChats: 10, log: quiet, client });
@@ -262,9 +275,24 @@ test('server: host routing, portal login, leads and expenses API', async (t) => 
   r = await request(port, { method: 'POST', host: site, path: '/api/lead', body: { name: 'Bot', contact: 'x', website: 'spam' } });
   assert.equal(r.status, 200);
   assert.equal(sent.length, 0);
-  r = await request(port, { method: 'POST', host: site, path: '/api/lead', body: { name: 'Олег', via: 'WhatsApp', contact: '+66 000', processes: ['sales', 'hr', 'bad'], elapsed: 9000 } });
+  // Заявка на консультацию: без числа сотрудников, с MAX или неполным номером не принимается
+  r = await request(port, { method: 'POST', host: site, path: '/api/lead', body: { name: 'Олег', via: 'WhatsApp', contact: '+66 000', elapsed: 9000 } });
+  assert.equal(r.status, 400);
+  r = await request(port, { method: 'POST', host: site, path: '/api/lead', body: { name: 'Олег', via: 'MAX', contact: '+7 900 000 00 00', size: '6–15', elapsed: 9000 } });
+  assert.equal(r.status, 400);
+  assert.match(r.json.message || r.json.error || '', /MAX/);
+  r = await request(port, { method: 'POST', host: site, path: '/api/lead', body: { name: 'Олег', via: 'WhatsApp', contact: '+66 000 000 0000', processes: ['sales', 'hr', 'bad'], elapsed: 9000 } });
+  assert.equal(r.status, 400);
+  assert.equal(sent.length, 0);
+  r = await request(port, { method: 'POST', host: site, path: '/api/lead', body: { name: 'Олег', via: 'WhatsApp', contact: '+66 000 000 0000', size: '6–15', processes: ['sales', 'hr', 'bad'], elapsed: 9000 } });
   assert.equal(r.json.leadId, 1);
-  assert.match(sent[0], /с формы на сайте/);
+  assert.match(sent[0], /на консультацию с формы на сайте/);
+  assert.match(sent[0], /Сотрудников: 6–15/);
+  // Документы открываются по короткому адресу
+  for (const page of ['/privacy', '/consent']) {
+    r = await request(port, { host: site, path: page });
+    assert.equal(r.status, 200, page);
+  }
   r = await request(port, { method: 'POST', host: site, path: '/api/lead', origin: 'https://evil.example', body: { name: 'a', contact: 'b' } });
   assert.equal(r.status, 403);
   r = await request(port, { method: 'POST', host: site, path: '/api/chat', body: { text: 'hi' } });

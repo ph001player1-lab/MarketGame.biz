@@ -79,10 +79,15 @@ export function clientIp(req) {
 export function serveStatic(req, res, root, urlPath) {
   let rel = decodeURIComponent(urlPath.split('?')[0]);
   if (rel.endsWith('/')) rel += 'index.html';
-  const file = path.normalize(path.join(root, rel));
+  let file = path.normalize(path.join(root, rel));
   if (!file.startsWith(root + path.sep) && file !== root) return false;
   let stat;
   try { stat = fs.statSync(file); } catch { return false; }
+  // /privacy → /privacy/index.html: short addresses for the site's own pages
+  if (stat.isDirectory()) {
+    file = path.join(file, 'index.html');
+    try { stat = fs.statSync(file); } catch { return false; }
+  }
   if (!stat.isFile()) return false;
   const ext = path.extname(file).toLowerCase();
   // pages, scripts and styles are checked on every visit (an unchanged file answers 304), so a new version shows at once

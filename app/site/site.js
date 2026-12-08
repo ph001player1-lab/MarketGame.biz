@@ -114,7 +114,7 @@ function toScript(){
 
 /* ---------- сценарий ---------- */
 const STEPS={
- hello:()=>bsay('Здравствуйте! Я консультант Market Game.\nЗа пару минут соберу схему вашего бизнеса: какие процессы можно отдать ИИ и где вам хватит одного сильного человека вместо отдела.').then(()=>{bstep='hello';setChips(['Соберём схему','Сначала вопрос']);}),
+ hello:()=>bsay('Здравствуйте! Я консультант Market Game.\nЗа пару минут соберу схему вашего бизнеса: какие процессы можно отдать ИИ и где вам хватит одного сильного человека вместо отдела.').then(()=>{bstep='hello';setChips([ORDER,'Соберём схему','Сначала вопрос']);}),
  industry:()=>bsay('Чем занимается ваш бизнес?').then(()=>{bstep='industry';setChips(IND);}),
  size:()=>bsay('Сколько у вас сотрудников?').then(()=>{bstep='size';setChips(SIZE);}),
  procs:()=>bsay('Какие процессы есть в вашем бизнесе? Можно выбрать несколько.').then(()=>{bstep='procs';setChips(MAPN.map((m)=>m[0]),true);}),
@@ -130,44 +130,81 @@ function result(){
   const r=rec();
   bsay(`Схема готова. Красные зоны: ${B.pains.length?B.pains.join(', '):'нет'}.`);
   bsay(`Начать стоит с процесса «${r.first.k}»: ${PITCH[r.first.k]}.`+(r.rest.length?` Дальше — ${r.rest.join(', ')}.`:'')+`\nОриентир: ${usd(r.first.price)} за запуск и ${usd(r.first.sub)} в месяц. Точную цену назовём после аудита.`);
-  bsay('План: разговор на 30 минут, бесплатно → аудит → макет → запуск первого процесса.\nОставите контакт? Пришлю схему и план.').then(()=>{bstep='result';setChips(['Оставить контакт','Задать вопрос']);});
+  bsay('План: разговор на 30 минут, бесплатно → аудит → макет → запуск первого процесса.\nОставите контакт? Пришлю схему и план.').then(()=>{bstep='result';setChips([ORDER,'Задать вопрос']);});
 }
-function contactForm(){
-  bsay('Как вас зовут и где удобнее связаться?',(d)=>{
+/* ---------- заявка на консультацию: имя, контакт и число сотрудников, затем подтверждение ---------- */
+const VIAS=['WhatsApp','Telegram','Телефон'];
+const ORDER='Заказать консультацию';
+const isMax=(t)=>/(^|[^a-zа-яё0-9_@])(max|макс)([^a-zа-яё0-9_]|$)/i.test(t);
+function checkContact(via,c){
+  if(isMax(c))return 'С мессенджером MAX мы не работаем. Укажите телефон, WhatsApp или Telegram.';
+  const digits=c.replace(/\D/g,'');
+  if(via==='Telegram')return /^@?[A-Za-z0-9_]{4,32}$/.test(c.replace(/^https?:\/\/t\.me\//,''))||digits.length>=10?'':'Укажите ник в Telegram (@имя) или номер телефона.';
+  return digits.length>=10&&digits.length<=15?'':'Укажите номер полностью, с кодом страны.';
+}
+function orderForm(){
+  if(leadSent){bsay('Заявка на консультацию уже у менеджера: он свяжется с вами в рабочее время.');return;}
+  bchips.innerHTML='';
+  bsay('Оставьте заявку на консультацию по проекту: менеджер договорится с вами о созвоне. Нужны имя, контакт и сколько людей в бизнесе.',(d)=>{
     const shown=Date.now();
-    const f=document.createElement('form');f.className='cf';
-    f.innerHTML='<input id="cfName" placeholder="Имя" autocomplete="name" aria-label="Имя"><select id="cfVia" aria-label="Где связаться"><option>Telegram</option><option>WhatsApp</option><option>Email</option><option>Телефон</option></select><input id="cfContact" placeholder="@ник, номер или почта" aria-label="Контакт"><input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px"><p class="cf__err" id="cfErr" hidden>Заполните имя и контакт.</p><button class="btn" type="submit">Отправить</button>';
+    const f=document.createElement('form');f.className='cf';f.noValidate=true;
+    f.innerHTML=`<input id="cfName" placeholder="Имя" autocomplete="name" aria-label="Имя" value="${esc(B.name||'')}">
+      <select id="cfVia" aria-label="Как связаться">${VIAS.map((v)=>`<option${B.via===v?' selected':''}>${v}</option>`).join('')}</select>
+      <input id="cfContact" placeholder="Номер WhatsApp" autocomplete="tel" aria-label="Контакт" value="${esc(B.contact||'')}">
+      <select id="cfSize" aria-label="Сколько сотрудников"><option value="">Сколько сотрудников?</option>${['1–5','6–15','16–50','51–200','Больше 200'].map((v)=>`<option${B.size===v?' selected':''}>${v}</option>`).join('')}</select>
+      <input id="cfNote" placeholder="Удобное время или вопрос (необязательно)" aria-label="Комментарий">
+      <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+      <p class="cf__err" id="cfErr" hidden></p>
+      <button class="btn" type="submit">Далее</button>`;
     d.appendChild(f);log.scrollTop=log.scrollHeight;
-    f.addEventListener('submit',async(e)=>{
+    const via=$('#cfVia'),ci=$('#cfContact');
+    const hint=()=>{ci.placeholder=via.value==='Telegram'?'@ник или номер':'Номер '+(via.value==='WhatsApp'?'WhatsApp':'телефона');};
+    via.addEventListener('change',hint);hint();
+    f.addEventListener('submit',(e)=>{
       e.preventDefault();
-      const n=$('#cfName').value.trim(),c=$('#cfContact').value.trim(),err=$('#cfErr');
-      if(!n||!c){err.textContent='Заполните имя и контакт.';err.hidden=false;return;}
-      const btn=f.querySelector('button');btn.disabled=true;btn.textContent='Отправляю…';
-      B.name=n;B.via=$('#cfVia').value;B.contact=c;
-      const procs=(B.pains.length?B.pains:B.procs).map((k)=>KEYOF[k]).filter(Boolean);
-      const comment=[B.industry&&('Бизнес: '+B.industry),B.size&&('Сотрудников: '+B.size),B.pains.length&&('Красные зоны: '+B.pains.join(', '))].filter(Boolean).join('. ');
-      let ok=false;
-      try{
-        const res=await fetch('/api/lead',{method:'POST',headers:{'content-type':'application/json'},
-          body:JSON.stringify({name:n,via:B.via,contact:c,processes:procs,comment,chatId,elapsed:Date.now()-shown,website:f.elements.website.value})});
-        ok=res.ok;
-      }catch{}
-      if(!ok){btn.disabled=false;btn.textContent='Отправить';err.textContent='Не получилось отправить. Попробуйте ещё раз или напишите на contact@marketgame.biz';err.hidden=false;return;}
-      f.remove();me(`${n} · ${B.via}: ${c}`);leadSent=true;
-      bsay(`Спасибо, ${esc(n)}! Заявка у команды Market Game — напишем вам в ${esc(B.via)} в рабочее время.`).then(()=>{bstep='done';setChips([]);});
+      const n=$('#cfName').value.trim(),v=via.value,c=ci.value.trim(),size=$('#cfSize').value,note=$('#cfNote').value.trim(),err=$('#cfErr');
+      const bad=!n?'Как к вам обращаться?':!c?'Оставьте контакт: телефон, WhatsApp или Telegram.':checkContact(v,c)||(!size?'Сколько людей работает в бизнесе?':'');
+      if(bad){err.textContent=bad;err.hidden=false;return;}
+      B.name=n;B.via=v;B.contact=c;B.size=size;B.note=note;f.remove();
+      confirmOrder(shown,f.elements.website.value);
     });
     setTimeout(()=>$('#cfName').focus(),50);
   });
 }
+function confirmOrder(shown,trap){
+  const lines=[`Имя: ${esc(B.name)}`,`${esc(B.via)}: ${esc(B.contact)}`,`Сотрудников: ${esc(B.size)}`];
+  if(B.note)lines.push(`Комментарий: ${esc(B.note)}`);
+  if(B.industry)lines.push(`Бизнес: ${esc(B.industry)}`);
+  bsay('Передам менеджеру заявку на консультацию:\n'+lines.join('\n')+(chatId?'\nИ приложу наш разговор, чтобы вас не переспрашивали.':'')+'\nВсё верно, отправляю?',(d)=>{
+    const row=document.createElement('div');row.className='cf__row';
+    row.innerHTML='<button class="btn" type="button" data-ok>Да, отправить</button><button class="btn btn--line" type="button" data-fix>Исправить</button><p class="cf__legal">Отправляя заявку, вы соглашаетесь с <a href="/privacy" target="_blank" rel="noopener">политикой конфиденциальности</a> и даёте <a href="/consent" target="_blank" rel="noopener">согласие на обработку данных</a>.</p>';
+    d.appendChild(row);log.scrollTop=log.scrollHeight;
+    row.querySelector('[data-fix]').addEventListener('click',()=>{row.remove();me('Исправить');orderForm();});
+    const ok=row.querySelector('[data-ok]');
+    ok.addEventListener('click',async()=>{
+      ok.disabled=true;ok.textContent='Отправляю…';
+      const procs=(B.pains.length?B.pains:B.procs).map((k)=>KEYOF[k]).filter(Boolean);
+      const comment=['Хочет консультацию по проекту: созвон с менеджером.',B.note,B.industry&&('Бизнес: '+B.industry),B.pains.length&&('Красные зоны: '+B.pains.join(', '))].filter(Boolean).join(' ');
+      let res=null,data={};
+      try{res=await fetch('/api/lead',{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({name:B.name,via:B.via,contact:B.contact,size:B.size,processes:procs,comment,chatId,elapsed:Date.now()-shown,website:trap})});data=await res.json().catch(()=>({}));}catch{}
+      if(!res||!res.ok){ok.disabled=false;ok.textContent='Да, отправить';addMsg('bot',esc(data.message||'Не получилось отправить. Попробуйте ещё раз через минуту.'));return;}
+      row.remove();me('Да, отправить');leadSent=true;const qb=$('#bot [data-order]');if(qb){qb.disabled=true;qb.lastChild.textContent='Заявка у менеджера ✓';}
+      bsay(`Спасибо, ${esc(B.name)}! Заявка у менеджера Market Game: он ${B.via==='Телефон'?'позвонит вам':'напишет вам в '+esc(B.via)} в рабочее время и договорится о созвоне.`).then(()=>{bstep='done';setChips([]);});
+    });
+  });
+}
+const contactForm=orderForm;
 function faqChips(last){setChips(Object.keys(FAQ).concat([last]));}
 function answer(v){
+  if(v===ORDER||v==='Оставить контакт'||/^заказать консультацию/i.test(v)){me(v);orderForm();return;}
   if(mode==='ai'){me(v);aiSend(v);return;}
   if(bstep==='hello'){me(v);if(v==='Соберём схему')STEPS.industry();else bsay('Спрашивайте. Например:').then(()=>{bstep='faq';faqChips('Соберём схему');});return;}
   if(bstep==='faq'||bstep==='faq2'){me(v);if(v==='Соберём схему'){STEPS.industry();return;}if(v==='Оставить контакт'){contactForm();return;}const back=bstep;
-    bsay(FAQ[v]||'Подробно ответит команда: оставьте контакт, и вам напишут.').then(()=>{bstep=back;faqChips(back==='faq'?'Соберём схему':'Оставить контакт');});return;}
+    bsay(FAQ[v]||'Подробно ответит команда: оставьте контакт, и вам напишут.').then(()=>{bstep=back;faqChips(back==='faq'?'Соберём схему':ORDER);});return;}
   if(bstep==='industry'){B.industry=v;me(v);drawMap();STEPS.size();return;}
   if(bstep==='size'){B.size=v;me(v);drawMap();STEPS.procs();return;}
-  if(bstep==='result'){me(v);if(v==='Оставить контакт')contactForm();else bsay('Спрашивайте. Например:').then(()=>{bstep='faq2';faqChips('Оставить контакт');});return;}
+  if(bstep==='result'){me(v);if(v==='Оставить контакт')contactForm();else bsay('Спрашивайте. Например:').then(()=>{bstep='faq2';faqChips(ORDER);});return;}
 }
 bchips.addEventListener('click',(e)=>{
   const b=e.target.closest('button');if(!b)return;
@@ -183,7 +220,7 @@ $('#send').addEventListener('submit',(e)=>{
   if(['industry','size'].includes(bstep)){answer(v);return;}
   if(bstep==='procs'||bstep==='pains'){sel=sel.concat([v]);const b=document.createElement('button');b.type='button';b.className='bchip';b.setAttribute('data-v',v);b.setAttribute('aria-pressed','true');b.textContent=v;bchips.insertBefore(b,bchips.querySelector('[data-go]'));bchips.querySelector('[data-go]').disabled=false;return;}
   me(v);const keep=bchips.innerHTML;bchips.innerHTML='';
-  bsay('Подробно на этот вопрос ответит команда. Соберём схему или оставите контакт?').then(()=>{bchips.innerHTML=keep||'';if(!keep)setChips(['Соберём схему','Оставить контакт']);bstep=bstep||'faq';});
+  bsay('Подробно на этот вопрос ответит команда. Соберём схему или оставите контакт?').then(()=>{bchips.innerHTML=keep||'';if(!keep)setChips([ORDER,'Соберём схему']);bstep=bstep||'faq';});
 });
 let cfg=null;
 async function loadConfig(){
@@ -204,7 +241,7 @@ async function openBot(how){
   if(sub)sub.textContent=c.ai?'ИИ · отвечает сразу':'отвечает сразу';
   if(c.ai){
     mode='ai';
-    bsay('Здравствуйте! Я консультант Market Game, я — ИИ.\nРасскажите, чем занимается ваш бизнес и сколько в нём людей — соберу схему и покажу, что можно отдать ИИ уже сейчас.').then(()=>setChips(['Прокат','Автосервис','Салон или клиника','Сколько стоит?']));
+    bsay('Здравствуйте! Я консультант Market Game, я — ИИ.\nРасскажите, чем занимается ваш бизнес и сколько в нём людей — соберу схему и покажу, что можно отдать ИИ уже сейчас. Или сразу закажите консультацию с менеджером.').then(()=>setChips([ORDER,'Прокат','Автосервис','Сколько стоит?']));
   }else{
     mode='script';
     if(how==='map'){bsay('Здравствуйте! Я консультант Market Game. Соберём схему вашего бизнеса: четыре вопроса.');STEPS.industry();}
@@ -213,6 +250,7 @@ async function openBot(how){
 }
 function closeBot(){bot.hidden=true;launch.hidden=gameSeen;document.body.style.overflow='';if(opener&&opener.focus)opener.focus();}
 document.addEventListener('click',(e)=>{
+  if(e.target.closest('[data-order]')){if(bot.hidden)openBot('order');me(ORDER);orderForm();return;}
   const o=e.target.closest('[data-bot]');if(o){openBot(o.getAttribute('data-bot'));return;}
   if(e.target.closest('[data-close]'))closeBot();
 });

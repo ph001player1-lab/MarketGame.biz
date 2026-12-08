@@ -22,6 +22,26 @@ const money = (n) => `$${Number(n).toLocaleString('en-US')}`;
 const clean = (v, max = 300) => (v == null ? '' : String(v).replace(/\s+/g, ' ').trim().slice(0, max));
 const list = (v) => (Array.isArray(v) ? v.map((x) => clean(x, 60)).filter(Boolean).slice(0, 10) : []);
 
+// Заявка на консультацию: имя, контакт (телефон, WhatsApp или Telegram) и
+// сколько сотрудников. С мессенджером MAX не работаем. Те же правила — в
+// форме на сайте (site.js) и в инструкции консультанта.
+export const ORDER_VIAS = ['WhatsApp', 'Telegram', 'Телефон'];
+const isMax = (t) => /(^|[^a-zа-яё0-9_@])(max|макс)([^a-zа-яё0-9_]|$)/i.test(String(t || ''));
+
+/** Текст ошибки для клиента или '' — если заявку можно принимать. */
+export function checkOrder({ name, via, contact, size }) {
+  const c = String(contact || '').trim();
+  if (!String(name || '').trim()) return 'Укажите, как к вам обращаться.';
+  if (isMax(via) || isMax(c)) return 'С мессенджером MAX мы не работаем. Укажите телефон, WhatsApp или Telegram.';
+  if (!ORDER_VIAS.includes(via)) return 'Выберите, как связаться: WhatsApp, Telegram или телефон.';
+  const digits = c.replace(/\D/g, '');
+  if (via === 'Telegram') {
+    if (!/^@?[A-Za-z0-9_]{4,32}$/.test(c.replace(/^https?:\/\/t\.me\//, '')) && digits.length < 10) return 'Укажите ник в Telegram (@имя) или номер телефона.';
+  } else if (digits.length < 10 || digits.length > 15) return 'Укажите номер полностью, с кодом страны.';
+  if (!String(size || '').trim()) return 'Укажите, сколько сотрудников в бизнесе.';
+  return '';
+}
+
 export function createLeads({ db, bot, staffUrl }) {
   function rowToLead(r) {
     if (!r) return null;
@@ -54,9 +74,10 @@ export function createLeads({ db, bot, staffUrl }) {
     if (lead.chat_id) db.prepare('update chats set lead_id = ? where id = ?').run(id, lead.chat_id);
 
     const from = lead.source === 'form' ? 'с формы на сайте' : 'от консультанта';
-    const lines = [`<b>Новая заявка ${from} · № ${id}</b>`, '', escapeHtml(lead.name),
+    const lines = [`<b>Новая заявка на консультацию ${from} · № ${id}</b>`, '', escapeHtml(lead.name),
       `${escapeHtml(lead.via || 'Контакт')}: ${escapeHtml(lead.contact)}`];
     if (lead.industry) lines.push(`Бизнес: ${escapeHtml(lead.industry)}${lead.size ? `, ${escapeHtml(lead.size)} сотр.` : ''}`);
+    else if (lead.size) lines.push(`Сотрудников: ${escapeHtml(lead.size)}`);
     if (lead.processes.length) lines.push(`Процессы: ${escapeHtml(lead.processes.join(', '))}`);
     if (lead.pains.length) lines.push(`Красные зоны: ${escapeHtml(lead.pains.join(', '))}`);
     if (lead.quote && lead.quote.launch) lines.push(`Набор: ${money(lead.quote.launch)} запуск + ${money(lead.quote.monthly)} в месяц${lead.quote.bonusGame ? ' · игра в подарок' : ''}`);

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Market Game — один сильный человек вместо отдела</title>
-<meta name="description" content="Автоматизируем маркетинг, продажи, финансы и другие процессы малого бизнеса. Вместо отдела — один сильный человек на процесс, остальное делает ИИ.">
-<meta property="og:title" content="Market Game — один сильный человек вместо отдела">
-<meta property="og:description" content="ИИ-менеджер по продажам, контент-завод, финансы из чатов. Консультант соберёт схему вашего бизнеса за пять минут.">
+<title>Market Game — ИИ автоматизация для бизнеса</title>
+<meta name="description" content="ИИ автоматизация для бизнеса: маркетинг, продажи, финансы, персонал, производство и логистика. Поговорите с ИИ‑консультантом или закажите консультацию по проекту.">
+<meta property="og:title" content="Market Game — ИИ автоматизация для бизнеса">
+<meta property="og:description" content="Сейчас ИИ внедряют все. Почему? Это влияет на прибыль. Поговорите с ИИ‑консультантом Market Game.">
 <meta property="og:type" content="website">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/city.css">
@@ -48,6 +48,17 @@ button{font:inherit;color:inherit}
 .nav a{color:var(--ink);text-decoration:none}
 .top .btn{min-height:42px;padding:8px 16px;font-size:15px}
 @media(max-width:900px){.nav{display:none}}
+
+/* ---------- подвал ---------- */
+.mgfoot{background:#15161A;color:#F4F1EA;padding-block:clamp(36px,5vw,64px) clamp(28px,4vw,44px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));padding-bottom:max(clamp(28px,4vw,44px),env(safe-area-inset-bottom,0px))}
+.mgfoot__in{max-width:1320px;margin:0 auto;display:grid;gap:18px}
+.mgfoot__brand{margin:0;font:800 clamp(30px,3.7vw,56px)/1.06 Commissioner,system-ui,sans-serif;letter-spacing:-.025em;text-wrap:balance}
+.mgfoot__dot{color:#6E6A63}
+.mgfoot__tag{display:inline-block;background:linear-gradient(90deg,#FF7A4F,#F2552F 45%,#FFC94A);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mgfoot__links{display:flex;flex-wrap:wrap;gap:10px 28px;font:600 15px/1.4 Commissioner,system-ui,sans-serif}
+.mgfoot__links a{color:#F4F1EA;text-decoration:underline;text-decoration-color:rgba(244,241,234,.35);text-underline-offset:4px}
+.mgfoot__links a:hover{text-decoration-color:#FF7A4F}
+.mgfoot__co{margin:0;font:500 13px/1.4 Commissioner,system-ui,sans-serif;color:#9C978E}
 
 /* ---------- игра ---------- */
 .game{background:#0F1526;padding:10px max(1.6vw,10px) 14px;padding-left:max(1.6vw,10px,env(safe-area-inset-left,0px));padding-right:max(1.6vw,10px,env(safe-area-inset-right,0px))}
@@ -241,6 +252,18 @@ details p{color:var(--mute);margin:0 0 16px}
 .send button{border:0;background:var(--btn);color:#fff;font-weight:800;border-radius:10px;padding:0 16px;cursor:pointer}
 .cf{display:grid;gap:8px;margin-top:8px;white-space:normal}
 .cf .btn{min-height:44px;font-size:15px}
+.cf__row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;white-space:normal}
+.cf__row .btn{min-height:42px;font-size:15px}
+.cf__legal,.send__legal{margin:0;font-size:12.5px;line-height:1.4;color:var(--mute);white-space:normal}
+.cf__legal{flex-basis:100%}
+.cf__legal a,.send__legal a{color:inherit}
+.send__legal{flex:none;padding:0 16px 12px;margin-top:-6px}
+.bot__quick{flex:none;padding:10px 16px;border-bottom:1.5px solid var(--line)}
+.bot__order{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;padding:8px 14px;border:0;border-radius:12px;background:var(--btn);color:#fff;font:800 15.5px/1.2 Commissioner,Manrope,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.14)}
+.bot__order:hover{background:var(--btn2)}
+.bot__order:disabled{background:var(--soft);color:var(--mute);box-shadow:none;cursor:default}
+.bot__order svg{width:17px;height:17px;flex:none}
+@media(max-width:440px){.bot__order-x{display:none}}
 .cf__err{color:var(--red);font-weight:700;font-size:14px;margin:0}
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:8px;margin:14px 0}
 .kv div{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px}
@@ -449,10 +472,6 @@ details p{color:var(--mute);margin:0 0 16px}
 <body>
 
 
-<header class="top">
-  <a class="logo" href="#">Market <b>Game</b></a>
-  <button class="btn" type="button" data-bot>Консультант</button>
-</header>
 
 
 <section class="c3 c3-band" id="intro" aria-labelledby="c3-h">
@@ -496,9 +515,12 @@ details p{color:var(--mute);margin:0 0 16px}
   </div>
 </section>
 
-<footer class="band foot" style="padding-block:24px">
-  <span><b style="color:var(--ink);font-family:Unbounded,sans-serif">Market Game</b> · автоматизация малого бизнеса</span>
-  <span>contact@marketgame.biz</span>
+<footer class="mgfoot">
+  <div class="mgfoot__in">
+    <p class="mgfoot__brand">Market Game <span class="mgfoot__dot">·</span> <span class="mgfoot__tag">ИИ автоматизация для бизнеса</span></p>
+    <nav class="mgfoot__links" aria-label="Документы"><a href="/privacy">Политика конфиденциальности</a><a href="/consent">Согласие на обработку данных</a></nav>
+    <p class="mgfoot__co">© 2026 ООО «ЛЮДУМ КОР»</p>
+  </div>
 </footer>
 
 <button class="btn launch" id="launch" type="button" data-bot hidden>Поговорить с консультантом</button>
@@ -507,10 +529,12 @@ details p{color:var(--mute);margin:0 0 16px}
   <div class="bot__veil" data-close></div>
   <aside class="bot__panel" role="dialog" aria-modal="true" aria-labelledby="botT">
     <div class="bot__head"><div><b id="botT">Консультант Market Game</b><span>ИИ · отвечает сразу</span></div><button class="x" type="button" data-close aria-label="Закрыть">×</button></div>
+    <div class="bot__quick"><button class="bot__order" type="button" data-order><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="currentColor"/></svg><span>Заказать консультацию<span class="bot__order-x"> с менеджером</span></span></button></div>
     <div class="map" aria-label="Схема вашего бизнеса"><p class="map__t" id="mapT">Схема вашего бизнеса</p><div class="city" id="city"></div><p class="map__hint" id="mapHint">Блоки появятся по ходу разговора.</p></div>
     <div class="log" id="log" aria-live="polite"></div>
     <div class="bchips" id="bchips"></div>
     <form class="send" id="send"><input id="sendIn" placeholder="Напишите сообщение" autocomplete="off" aria-label="Сообщение"><button type="submit">Отправить</button></form>
+    <p class="send__legal">Продолжая разговор, вы соглашаетесь с <a href="/privacy" target="_blank" rel="noopener">политикой конфиденциальности</a> и даёте <a href="/consent" target="_blank" rel="noopener">согласие на обработку данных</a>.</p>
   </aside>
 </div>
 
