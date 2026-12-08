@@ -47,6 +47,22 @@ const log=$('#log'),bchips=$('#bchips'),bot=$('#bot'),launch=$('#launch');
 let bstep='',started=false,sel=[],opener=null,q=Promise.resolve();
 let mode='',chatId=null,aiBusy=false,ctx='',leadSent=false;
 const utm={};
+/* Учёт для портала: случайный номер браузера, без IP и куки */
+let vid='';
+try{vid=localStorage.getItem('mg_vid')||'';if(!vid){vid=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('mg_vid',vid);}}catch{vid=Math.random().toString(36).slice(2)+Date.now().toString(36);}
+const track=(kind)=>{fetch('/api/event',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind,vid})}).catch(()=>{});};
+track('visit');
+/* Ответы владельца, если он взял разговор на себя */
+let ownerAfter=0,ownerNoted=false;
+async function pollOwner(){
+  if(!chatId||bot.hidden)return;
+  try{
+    const r=await fetch(`/api/chat/${encodeURIComponent(chatId)}?after=${ownerAfter}`);if(!r.ok)return;
+    const d=await r.json();
+    for(const m of d.messages){addMsg('owner','<b>Менеджер Market Game</b>\n'+esc(m.text));ownerAfter=m.i+1;}
+  }catch{}
+}
+setInterval(pollOwner,4000);
 try{new URLSearchParams(location.search).forEach((v,k)=>{if(/^utm_|^ref$/.test(k))utm[k]=v.slice(0,80);});}catch{}
 
 function addMsg(who,html){const d=document.createElement('div');d.className='msg msg--'+who;d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight;return d;}
@@ -90,6 +106,10 @@ async function aiSend(text){
     if(res.status===429&&data.error==='chat_too_long'){addMsg('bot',esc(data.message));mode='script';contactForm();return;}
     if(!res.ok)throw new Error(data.error||String(res.status));
     chatId=data.chatId;
+    if(data.human){
+      if(!ownerNoted){ownerNoted=true;addMsg('bot','Сообщение у менеджера Market Game — он ответит здесь же.');}
+      return;
+    }
     addMsg('bot',esc(data.reply));
     applyMap(data.map);
     if(data.leadId)leadSent=true;
@@ -190,7 +210,7 @@ async function openBot(how){
   opener=document.activeElement;bot.hidden=false;launch.hidden=true;document.body.style.overflow='hidden';
   setTimeout(()=>$('#sendIn').focus(),60);
   if(started)return;
-  started=true;drawMap();
+  started=true;drawMap();track('open');
   const sec=opener&&opener.closest?opener.closest('section[id]'):null;
   ctx=CTX_NAME[how]||(sec&&CTX_NAME[sec.id])||'';
   const c=await loadConfig();

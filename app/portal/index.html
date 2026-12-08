@@ -114,6 +114,29 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
 .soon{color:var(--amber)}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 .form .full{grid-column:1/-1}
+/* диалоги */
+.dl{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.dl__main{flex:999 1 560px;min-width:0;display:grid;gap:12px}
+.dl__side{flex:1 1 360px;min-width:0;position:sticky;top:76px}
+.fun{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.fun div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.fun small{display:block;color:var(--mute);font-weight:700;font-size:12.5px}
+.fun b{font-size:26px;font-weight:800;line-height:1.15}
+.fun i{display:block;font-style:normal;font-size:12.5px;font-weight:700;color:var(--green)}
+.fchips{display:flex;flex-wrap:wrap;gap:6px}
+.fchips button{font:inherit;font-weight:700;font-size:14px;border:1.5px solid var(--ink);background:transparent;border-radius:999px;padding:6px 13px;cursor:pointer}
+.fchips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.drow{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 13px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;cursor:pointer;text-align:left;width:100%;font:inherit;color:inherit}
+.drow[aria-current=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.drow .who{flex:1 1 260px;min-width:0;display:grid;gap:2px}
+.drow .who span{color:var(--mute);font-size:14px;line-height:1.4}
+.ds{flex:none;font-size:12.5px;font-weight:800;border-radius:8px;padding:3px 9px}
+.ds--live{background:#FBE3DE;color:#8E2414}.ds--human{background:#DCE8F7;color:#123E70}.ds--lead{background:#DDF1E5;color:#145C36}.ds--abandoned{background:#FFF0D6;color:#6B4200}.ds--none{background:var(--soft);color:var(--mute)}
+.dpanel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px}
+.dpanel .msgs{max-height:52vh;overflow:auto;padding-right:4px}
+.msg--owner{justify-self:end;background:color-mix(in oklab,var(--green) 18%,var(--card))}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#C23A24;animation:dot 1.2s infinite;margin-right:5px}
+@keyframes dot{50%{opacity:.25}}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:10px;font-weight:700;z-index:40}
 </style>
 </head>
@@ -142,7 +165,7 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
     <div class="logo">Market <b>Game</b></div>
     <nav class="tabs" role="tablist">
       <button class="tab" role="tab" data-tab="leads" aria-selected="true">Заявки <span class="badge" id="newCount" hidden></span></button>
-      <button class="tab" role="tab" data-tab="chats" aria-selected="false">Разговоры</button>
+      <button class="tab" role="tab" data-tab="dialogs" aria-selected="false">Диалоги <span class="badge" id="liveCount" hidden></span></button>
       <button class="tab" role="tab" data-tab="expenses" aria-selected="false">Расходы</button>
       <button class="tab" role="tab" data-tab="settings" aria-selected="false">Система</button>
     </nav>
@@ -159,10 +182,23 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
       <div id="leadsBody"></div>
     </section>
 
-    <section id="chats" hidden>
-      <div class="bar"><h2>Разговоры с консультантом</h2></div>
-      <p class="ex__d" style="margin-top:-6px">Все разговоры на сайте, в том числе те, что не дошли до заявки.</p>
-      <div class="list" id="chatsBody"></div>
+    <section id="dialogs" hidden>
+      <div class="bar">
+        <h2>Диалоги с консультантом</h2>
+        <div class="seg" role="group" aria-label="Период">
+          <button type="button" data-days="1" aria-pressed="true">Сегодня</button>
+          <button type="button" data-days="7" aria-pressed="false">7 дней</button>
+          <button type="button" data-days="30" aria-pressed="false">30 дней</button>
+        </div>
+      </div>
+      <div class="dl">
+        <div class="dl__main">
+          <div class="fun" id="funnel"></div>
+          <div class="fchips" id="dchips" role="group" aria-label="Фильтр"></div>
+          <div class="list" id="dlist"></div>
+        </div>
+        <aside class="dl__side" id="dside"><div class="empty">Выберите разговор слева — здесь будет переписка. Можно взять разговор и ответить посетителю самому.</div></aside>
+      </div>
     </section>
 
     <section id="expenses" hidden>
@@ -248,8 +284,8 @@ $('#logout').onclick = async () => { await api('/logout', {}).catch(() => {}); l
 /* ---------- вкладки ---------- */
 function openTab(name) {
   for (const b of document.querySelectorAll('.tab')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
-  for (const id of ['leads', 'chats', 'expenses', 'settings']) $('#' + id).hidden = id !== name;
-  if (name === 'chats') loadChats();
+  for (const id of ['leads', 'dialogs', 'expenses', 'settings']) $('#' + id).hidden = id !== name;
+  if (name === 'dialogs') loadDialogs().catch((e) => toast(e.message));
   if (name === 'expenses') loadExpenses();
   if (name === 'settings') renderSys();
 }
@@ -312,10 +348,11 @@ function mapBlocks(map) {
 }
 function transcript(list) {
   if (!list || !list.length) return '<p class="ex__d">Переписки нет — заявка пришла с формы.</p>';
-  return `<div class="msgs">${list.map((m) => `<div class="msg ${m.who === 'client' ? 'msg--client' : ''}">${esc(m.text)}<small>${m.who === 'client' ? 'Клиент' : 'Консультант'} · ${fmtTime(m.at)}</small></div>`).join('')}</div>`;
+  const who = { client: 'Клиент', owner: 'Вы', bot: 'Консультант' };
+  return `<div class="msgs">${list.map((m) => `<div class="msg ${m.who === 'client' ? 'msg--client' : m.who === 'owner' ? 'msg--owner' : ''}">${esc(m.text)}<small>${who[m.who] || 'Консультант'} · ${fmtTime(m.at)}</small></div>`).join('')}</div>`;
 }
 function openSheet(html) { $('#sheetIn').innerHTML = html; $('#sheet').hidden = false; $('#sheetIn').querySelector('[data-close]')?.focus(); }
-function closeSheet() { $('#sheet').hidden = true; if (/^#(lead|chat)-/.test(location.hash)) history.replaceState(null, '', '#' + (location.hash.startsWith('#chat') ? 'chats' : 'leads')); }
+function closeSheet() { $('#sheet').hidden = true; if (/^#lead-/.test(location.hash)) history.replaceState(null, '', '#leads'); }
 $('#sheet').onclick = (e) => { if (e.target.id === 'sheet' || e.target.closest('[data-close]')) closeSheet(); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
 
@@ -372,24 +409,83 @@ function renderLead(l) {
   };
 }
 
-/* ---------- разговоры ---------- */
-async function loadChats() {
-  const d = await api('/chats');
-  $('#chatsBody').innerHTML = d.chats.length ? d.chats.map((c) => `<button class="card" data-chat="${esc(c.id)}">
-    <span class="st">${c.lead_id ? 'Заявка № ' + c.lead_id : c.turns + ' сообщ.'}</span>
-    <span>${esc(c.first || '…')}</span><small>${fmtTime(c.updated_at)}</small></button>`).join('')
-    : '<div class="empty">Разговоров пока не было.</div>';
+/* ---------- диалоги ---------- */
+const DLG = { days: 1, filter: 'all', sel: null, data: null };
+const FILTERS = [['all', 'Все'], ['live', 'Идут сейчас'], ['human', 'Ведёте вы'], ['lead', 'Заявка'], ['none', 'Без заявки'], ['abandoned', 'Брошены']];
+const pct = (a, b) => (b ? Math.round(a / b * 100) + '%' : '—');
+async function loadDialogs() {
+  DLG.data = await api('/dialogs?days=' + DLG.days);
+  renderDialogs();
+  if (DLG.sel) loadDialog(DLG.sel, true).catch(() => {});
 }
-$('#chatsBody').onclick = async (e) => {
-  const c = e.target.closest('[data-chat]'); if (!c) return;
-  history.replaceState(null, '', '#chat-' + c.dataset.chat);
-  const { chat } = await api('/chats/' + c.dataset.chat);
-  openSheet(`<div class="sheet__top"><h2 id="sheetTitle">Разговор · ${fmtTime(chat.created_at)}</h2><button class="btn btn--ghost btn--sm" data-close>Закрыть</button></div>
-    ${chat.lead_id ? `<p><button class="btn btn--sm" data-open-lead="${chat.lead_id}">Открыть заявку № ${chat.lead_id}</button></p>` : ''}
-    ${chat.map && chat.map.processes ? `<div class="box"><h3>Схема бизнеса</h3>${mapBlocks(chat.map)}</div>` : ''}
-    <div class="box">${transcript(chat.transcript)}</div>`);
-  $('#sheetIn [data-open-lead]')?.addEventListener('click', (ev) => openLead(Number(ev.target.dataset.openLead)));
-};
+function liveBadge(counts) {
+  const n = (counts.live || 0) + (counts.human || 0);
+  $('#liveCount').hidden = !n; $('#liveCount').textContent = n + ' live';
+}
+function renderDialogs() {
+  const { funnel: f, counts, dialogs, statuses } = DLG.data;
+  liveBadge(counts);
+  for (const b of document.querySelectorAll('[data-days]')) b.setAttribute('aria-pressed', String(+b.dataset.days === DLG.days));
+  $('#funnel').innerHTML = [
+    ['Открыли сайт', f.visits, ''],
+    ['Открыли чат', f.opens, pct(f.opens, f.visits) + ' от посетителей'],
+    ['Начали разговор', f.started, pct(f.started, f.visits) + ' от посетителей'],
+    ['Схема собрана', f.mapped, pct(f.mapped, f.started) + ' от разговоров'],
+    ['Оставили контакт', f.leads, pct(f.leads, f.started) + ' от разговоров']
+  ].map(([k, v, r]) => `<div><small>${k}</small><b>${v}</b>${r ? `<i>${r}</i>` : ''}</div>`).join('');
+  $('#dchips').innerHTML = FILTERS.map(([k, label]) => `<button type="button" data-filter="${k}" aria-pressed="${DLG.filter === k}">${label} · ${counts[k] || 0}</button>`).join('');
+  const list = dialogs.filter((d) => DLG.filter === 'all' || d.status === DLG.filter);
+  $('#dlist').innerHTML = list.length ? list.map((d) => `<button type="button" class="drow" data-dialog="${esc(d.id)}" aria-current="${d.id === DLG.sel}">
+      <span class="ds ds--${d.status}">${d.status === 'live' ? '<span class="dot"></span>' : ''}${d.lead_id ? 'Заявка № ' + d.lead_id : esc(statuses[d.status])}</span>
+      <span class="who"><b>${esc(d.title)}</b><span>${esc(d.summary || '…')}${d.outcome && !d.lead_id ? ' · ' + esc(d.outcome) : ''}</span></span>
+      <small>${fmtTime(d.updated_at)} · ${d.turns} сообщ.</small></button>`).join('')
+    : `<div class="empty">${DLG.data.dialogs.length ? 'В этом фильтре пусто.' : 'Разговоров за этот период нет. Как только посетитель напишет консультанту, разговор появится здесь — даже если он не оставит контакт.'}</div>`;
+}
+async function loadDialog(id, quiet) {
+  DLG.sel = id;
+  if (!quiet) history.replaceState(null, '', '#dialog-' + id);
+  const { dialog } = await api('/dialogs/' + id);
+  renderDialog(dialog);
+  for (const r of document.querySelectorAll('.drow')) r.setAttribute('aria-current', String(r.dataset.dialog === id));
+}
+function renderDialog(d) {
+  const side = $('#dside');
+  const keep = side.querySelector('#ownerText')?.value || '';
+  const human = d.status === 'human';
+  side.innerHTML = `<div class="dpanel">
+    <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+      <div><b style="font-size:17px">${esc(d.title)}</b><br><small style="color:var(--mute)">${fmtTime(d.created_at)} · ${d.turns} сообщ.</small></div>
+      <span class="ds ds--${d.status}">${esc(DLG.data?.statuses?.[d.status] || d.status)}</span>
+    </div>
+    ${d.ai ? `<div class="hint">${esc(d.summary)}${d.outcome ? `<br><b>${d.lead_id ? 'Итог' : 'Причина'}:</b> ${esc(d.outcome)}` : ''}</div>` : ''}
+    ${d.map && d.map.processes && Object.keys(d.map.processes).length ? mapBlocks(d.map) : ''}
+    ${transcript(d.transcript)}
+    ${d.lead_id ? `<button class="btn btn--sm" type="button" data-open-lead="${d.lead_id}">Открыть заявку № ${d.lead_id}</button>` : ''}
+    <form id="ownerForm" style="display:grid;gap:8px">
+      <label>${human ? 'Вы ведёте разговор — бот молчит' : 'Ответить самому (бот замолчит на 2 часа)'}<textarea id="ownerText" placeholder="Сообщение посетителю на сайте…" required></textarea></label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn--sm" type="submit">${human ? 'Отправить' : 'Взять разговор и отправить'}</button>
+        ${human ? '<button class="btn btn--ghost btn--sm" type="button" id="releaseBtn">Вернуть боту</button>' : ''}
+      </div>
+    </form>
+  </div>`;
+  if (keep) side.querySelector('#ownerText').value = keep;
+  const msgs = side.querySelector('.msgs'); if (msgs) msgs.scrollTop = msgs.scrollHeight;
+  side.querySelector('[data-open-lead]')?.addEventListener('click', (e) => { openTab('leads'); openLead(Number(e.target.dataset.openLead)); });
+  side.querySelector('#ownerForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const t = side.querySelector('#ownerText');
+    try { const r = await api(`/dialogs/${d.id}/say`, { text: t.value }); t.value = ''; renderDialog(r.dialog); toast('Отправлено посетителю'); loadDialogs().catch(() => {}); }
+    catch (err) { toast(err.message); }
+  };
+  side.querySelector('#releaseBtn')?.addEventListener('click', async () => {
+    try { const r = await api(`/dialogs/${d.id}/release`, {}); renderDialog(r.dialog); toast('Разговор снова ведёт бот'); loadDialogs().catch(() => {}); }
+    catch (err) { toast(err.message); }
+  });
+}
+$('#dchips').onclick = (e) => { const b = e.target.closest('[data-filter]'); if (!b) return; DLG.filter = b.dataset.filter; renderDialogs(); };
+$('#dlist').onclick = (e) => { const r = e.target.closest('[data-dialog]'); if (r) loadDialog(r.dataset.dialog).catch((err) => toast(err.message)); };
+for (const b of document.querySelectorAll('[data-days]')) b.onclick = () => { DLG.days = +b.dataset.days; loadDialogs().catch((e) => toast(e.message)); };
 
 /* ---------- расходы ---------- */
 let EXP = [], editing = null;
@@ -467,12 +563,21 @@ async function start() {
   route();
   clearInterval(start.t);
   start.t = setInterval(() => { if (!document.hidden && !$('#leads').hidden) loadLeads().catch(() => {}); }, 30000);
+  // Диалоги обновляются чаще: видно, кто пишет прямо сейчас
+  clearInterval(start.d);
+  start.d = setInterval(() => {
+    if (document.hidden) return;
+    if (!$('#dialogs').hidden) loadDialogs().catch(() => {});
+    else api('/dialogs?days=1').then((d) => liveBadge(d.counts)).catch(() => {});
+  }, 5000);
 }
 function route() {
   const h = location.hash.slice(1);
   const m = h.match(/^lead-(\d+)$/);
   if (m) { openTab('leads'); openLead(Number(m[1])); return; }
-  openTab(['chats', 'expenses', 'settings'].includes(h) ? h : 'leads');
+  const d = h.match(/^dialog-([\w-]{8,40})$/);
+  if (d) { DLG.sel = d[1]; openTab('dialogs'); return; }
+  openTab(['dialogs', 'expenses', 'settings'].includes(h) ? h : 'leads');
 }
 window.addEventListener('hashchange', () => { if (ME) route(); });
 start();

@@ -346,3 +346,82 @@ test('setup page: code-protected, validates formats, writes .env and gives the b
   r = await request(port, { method: 'POST', host: 'marketgame.test', path: '/api/portal/setup/status', body: {} });
   assert.equal(r.status, 404);
 });
+
+test('dialogs: funnel, statuses, owner takes over, visitor sees the reply, bot resumes with history', async (t) => {
+  const { dir, db, bot, sent } = setup();
+  const cfg = { dataDir: dir, staffUrl: 'https://staff.example', timeZone: 'Asia/Bangkok', sessionSecret: 'x', model: 'm', dailyChats: 20, secureCookies: false };
+  const seen = [];
+  const consultantClient = { beta: { messages: { create: async (req) => { seen.push(structuredClone(req.messages)); return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Ответ консультанта' }] }; } } } };
+  const summaryClient = { messages: { create: async (req) => {
+    assert.equal(req.model, 'claude-haiku-5-5');
+    assert.equal(req.output_config.format.type, 'json_schema');
+    return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ title: 'Автомойка, 8 человек', summary: 'Спросил цену на продажи и ушёл.', outcome: 'ушёл на вопросе о цене' }) }] };
+  } } };
+  const app = createApp({ cfg, db, bot, log: quiet, consultantClient, summaryClient });
+  const server = http.createServer(app.handle).listen(0);
+  t.after(() => server.close());
+  const port = server.address().port;
+  const site = 'marketgame.test', staff = 'staff.marketgame.test';
+
+  for (const vid of ['visitor-aaaa1', 'visitor-bbbb2']) await request(port, { method: 'POST', host: site, path: '/api/event', body: { kind: 'visit', vid } });
+  await request(port, { method: 'POST', host: site, path: '/api/event', body: { kind: 'open', vid: 'visitor-aaaa1' } });
+  await request(port, { method: 'POST', host: site, path: '/api/event', body: { kind: 'visit', vid: 'bad id!' } });
+  let r = await request(port, { method: 'POST', host: site, path: '/api/chat', body: { text: 'У нас автомойка' } });
+  const chatId = r.json.chatId;
+  assert.equal(r.json.reply, 'Ответ консультанта');
+
+  // Вход в портал
+  await request(port, { method: 'POST', host: staff, path: '/api/portal/login/code', body: {} });
+  const code = sent.at(-1).match(/<b>(\d{6})<\/b>/)[1];
+  r = await request(port, { method: 'POST', host: staff, path: '/api/portal/login', body: { code } });
+  const ck = r.headers['set-cookie'][0].split(';')[0];
+
+  r = await request(port, { host: staff, path: '/api/portal/dialogs?days=1', cookie: ck });
+  assert.deepEqual(r.json.funnel, { visits: 2, opens: 1, started: 1, mapped: 0, leads: 0 });
+  assert.equal(r.json.dialogs[0].status, 'live');
+  assert.equal(r.json.counts.live, 1);
+
+  // Владелец берёт разговор: бот молчит, посетитель видит ответ владельца
+  r = await request(port, { method: 'POST', host: staff, path: `/api/portal/dialogs/${chatId}/say`, cookie: ck, body: { text: 'Здравствуйте! Это владелец, давайте созвонимся' } });
+  assert.equal(r.json.dialog.status, 'human');
+  r = await request(port, { host: site, path: `/api/chat/${chatId}?after=0` });
+  assert.equal(r.json.human, true);
+  assert.equal(r.json.messages.length, 1);
+  assert.equal(r.json.messages[0].i, 2);
+  const before = seen.length;
+  const notes = sent.length;
+  r = await request(port, { method: 'POST', host: site, path: '/api/chat', body: { chatId, text: 'Давайте, завтра в 11' } });
+  assert.equal(r.json.human, true);
+  assert.equal(r.json.reply, null);
+  assert.equal(seen.length, before, 'бот не отвечал');
+  assert.match(sent.at(-1), /Клиент ответил в чате/);
+  assert.equal(sent.length, notes + 1);
+  await request(port, { method: 'POST', host: site, path: '/api/chat', body: { chatId, text: 'И ещё вопрос' } });
+  assert.equal(sent.length, notes + 1, 'не чаще раза в 3 минуты');
+
+  // Вернули боту: история собрана из переписки, слова владельца на месте
+  r = await request(port, { method: 'POST', host: staff, path: `/api/portal/dialogs/${chatId}/release`, cookie: ck });
+  assert.equal(r.json.dialog.status, 'live');
+  r = await request(port, { method: 'POST', host: site, path: '/api/chat', body: { chatId, text: 'Сколько стоит?' } });
+  assert.equal(r.json.reply, 'Ответ консультанта');
+  const hist = seen.at(-1);
+  assert.equal(hist.at(-1).content.includes('Сколько стоит?'), true);
+  assert.ok(hist.some((m) => m.role === 'assistant' && String(m.content).includes('Это написал сам владелец')));
+
+  // Через 10 минут тишины: итог от Haiku, статус «брошен»
+  db.prepare('update chats set updated_at = ?').run(new Date(Date.now() - 20 * 60_000).toISOString());
+  assert.equal(await app.dialogs.summarizePending(), 1);
+  r = await request(port, { host: staff, path: `/api/portal/dialogs/${chatId}`, cookie: ck });
+  assert.equal(r.json.dialog.status, 'abandoned');
+  assert.equal(r.json.dialog.title, 'Автомойка, 8 человек');
+  assert.equal(r.json.dialog.outcome, 'ушёл на вопросе о цене');
+  assert.equal(r.json.dialog.transcript.filter((m) => m.who === 'owner').length, 1);
+
+  // Итог дня в 19:00 по Бангкоку, один раз
+  const day = new Date();
+  const at19 = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 12, 30));
+  assert.equal(await app.dialogs.digest(at19), true);
+  assert.match(sent.at(-1), /Итог дня на сайте/);
+  assert.match(sent.at(-1), /ушёл на вопросе о цене \(1\)/);
+  assert.equal(await app.dialogs.digest(at19), false);
+});

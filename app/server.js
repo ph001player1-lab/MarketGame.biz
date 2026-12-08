@@ -17,6 +17,7 @@ import { createLeads, STATUSES, LOST_REASONS } from './lib/leads.js';
 import { createExpenses } from './lib/expenses.js';
 import { createConsultant, PROCESSES, quote } from './lib/consultant.js';
 import { createSetup } from './lib/setup.js';
+import { createDialogs } from './lib/dialogs.js';
 
 const SITE_DIR = path.join(ROOT, 'site');
 const PORTAL_DIR = path.join(ROOT, 'portal');
@@ -39,12 +40,16 @@ const SECURITY_HEADERS = {
   ].join('; ')
 };
 
-export function createApp({ cfg, db, bot, log = console, consultantClient, setupChecks, onSetupSaved } = {}) {
+export function createApp({ cfg, db, bot, log = console, consultantClient, summaryClient, setupChecks, onSetupSaved } = {}) {
   const auth = createAuth({ db, bot, secret: cfg.sessionSecret });
   const leads = createLeads({ db, bot, staffUrl: cfg.staffUrl });
   const expenses = createExpenses({ db, bot, timeZone: cfg.timeZone, staffUrl: cfg.staffUrl, log });
   const consultant = createConsultant({
-    db, leads, apiKey: process.env.ANTHROPIC_API_KEY, model: cfg.model, dailyChats: cfg.dailyChats, log, client: consultantClient
+    db, leads, apiKey: process.env.ANTHROPIC_API_KEY, model: cfg.model, dailyChats: cfg.dailyChats, log, client: consultantClient,
+    bot, staffUrl: cfg.staffUrl
+  });
+  const dialogs = createDialogs({
+    db, bot, timeZone: cfg.timeZone, staffUrl: cfg.staffUrl, apiKey: process.env.ANTHROPIC_API_KEY, client: summaryClient, log
   });
 
   const setup = createSetup({
@@ -53,6 +58,8 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, setup
   });
 
   const chatLimit = rateLimiter(20, 60_000);
+  const eventLimit = rateLimiter(30, 60_000);
+  const pollLimit = rateLimiter(40, 60_000);
   const setupLimit = rateLimiter(10, 600_000);
   const leadLimit = rateLimiter(5, 3600_000);
   const codeLimit = rateLimiter(5, 600_000);
@@ -76,6 +83,19 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, setup
     if (url.pathname === '/api/health' && req.method === 'GET') {
       const h = bot.health ? bot.health() : {};
       return send(res, 200, { ok: true, ai: consultant.enabled(), bot: bot.enabled, linked: bot.linked(), botPolling: h.polling ?? null, botError: h.error ?? null });
+    }
+    // Посетитель ждёт ответ владельца: сообщения владельца после индекса after
+    const poll = url.pathname.match(/^\/api\/chat\/([\w-]{8,40})$/);
+    if (poll && req.method === 'GET') {
+      if (!pollLimit(ip)) throw new HttpError(429, 'slow_down');
+      return send(res, 200, dialogs.forVisitor(poll[1], url.searchParams.get('after')));
+    }
+    if (url.pathname === '/api/event' && req.method === 'POST') {
+      if (!sameOrigin(req)) throw new HttpError(403, 'origin');
+      if (!eventLimit(ip)) return send(res, 200, { ok: true });
+      const body = await readJson(req, 1024);
+      dialogs.recordEvent(body.kind, body.vid);
+      return send(res, 200, { ok: true });
     }
     if (url.pathname !== '/api/chat' && url.pathname !== '/api/lead') throw new HttpError(404, 'not_found');
     if (req.method !== 'POST') throw new HttpError(405, 'method');
@@ -174,21 +194,21 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, setup
       return send(res, 200, { lead: leads.one(Number(m[1])) });
     }
 
-    if (p === '/chats' && req.method === 'GET') {
-      const rows = db.prepare('select id, created_at, updated_at, turns, lead_id, page, transcript from chats order by updated_at desc limit 100').all();
-      return send(res, 200, {
-        chats: rows.map((r) => {
-          const t = JSON.parse(r.transcript || '[]');
-          const first = t.find((x) => x.who === 'client');
-          return { id: r.id, created_at: r.created_at, updated_at: r.updated_at, turns: r.turns, lead_id: r.lead_id, page: r.page, first: first ? first.text.slice(0, 140) : '' };
-        })
-      });
+    if (p === '/dialogs' && req.method === 'GET') {
+      return send(res, 200, dialogs.list({ days: url.searchParams.get('days') }));
     }
-    m = p.match(/^\/chats\/([\w-]{8,40})$/);
-    if (m && req.method === 'GET') {
-      const r = db.prepare('select id, created_at, turns, lead_id, transcript, map from chats where id = ?').get(m[1]);
-      if (!r) throw new HttpError(404, 'not_found');
-      return send(res, 200, { chat: { ...r, transcript: JSON.parse(r.transcript || '[]'), map: JSON.parse(r.map || '{}') } });
+    m = p.match(/^\/dialogs\/([\w-]{8,40})(?:\/(say|release))?$/);
+    if (m && req.method === 'GET' && !m[2]) {
+      const d = dialogs.one(m[1]);
+      if (!d) throw new HttpError(404, 'not_found');
+      return send(res, 200, { dialog: d });
+    }
+    if (m && req.method === 'POST' && m[2] === 'say') {
+      const body = await readJson(req);
+      return send(res, 200, { dialog: dialogs.ownerSay(m[1], body.text) });
+    }
+    if (m && req.method === 'POST' && m[2] === 'release') {
+      return send(res, 200, { dialog: dialogs.release(m[1]) });
     }
 
     if (p === '/expenses' && req.method === 'GET') {
@@ -240,7 +260,7 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, setup
     }
   }
 
-  return { handle, auth, leads, expenses, consultant };
+  return { handle, auth, leads, expenses, consultant, dialogs };
 }
 
 async function main() {
@@ -270,11 +290,13 @@ async function main() {
   });
   bot.start();
   app.expenses.start();
+  app.dialogs.start();
 
   const stop = () => {
     log.info('[app] остановка');
     bot.stop();
     app.expenses.stop();
+    app.dialogs.stop();
     server.close(() => { db.close(); process.exit(0); });
     setTimeout(() => process.exit(0), 5000).unref();
   };

@@ -122,7 +122,7 @@ function mergeMap(map, input) {
   return next;
 }
 
-export function createConsultant({ db, leads, apiKey, model, dailyChats, log = console, client: injected }) {
+export function createConsultant({ db, leads, apiKey, model, dailyChats, log = console, client: injected, bot = null, staffUrl = '' }) {
   const kb = fs.readFileSync(path.join(ROOT, 'content', 'consultant.md'), 'utf8');
   const system = kb.trim();
   // Если поменялись инструкции или инструменты, старую историю модели не
@@ -160,8 +160,9 @@ export function createConsultant({ db, leads, apiKey, model, dailyChats, log = c
     for (const m of transcript) {
       const role = m.who === 'client' ? 'user' : 'assistant';
       if (!m.text) continue;
-      if (out.length && out[out.length - 1].role === role) out[out.length - 1].content += `\n\n${m.text}`;
-      else out.push({ role, content: m.text });
+      const text = m.who === 'owner' ? `[Это написал сам владелец Market Game] ${m.text}` : m.text;
+      if (out.length && out[out.length - 1].role === role) out[out.length - 1].content += `\n\n${text}`;
+      else out.push({ role, content: text });
     }
     while (out.length && out[0].role !== 'user') out.shift();
     return out;
@@ -229,12 +230,28 @@ export function createConsultant({ db, leads, apiKey, model, dailyChats, log = c
    * Одно сообщение клиента → ответ консультанта.
    * Возвращает { chatId, reply, options, map, leadId }.
    */
+  // Разговор ведёт владелец: бот молчит, сообщение посетителя уходит владельцу
+  async function toOwner(chat, message) {
+    chat.transcript.push({ who: 'client', text: message, at: now() });
+    chat.turns += 1;
+    const t = Date.now();
+    const notify = bot && t - (chat.notified_at || 0) > 3 * 60 * 1000;
+    db.prepare('update chats set transcript = ?, turns = ?, updated_at = ?, notified_at = ? where id = ?')
+      .run(JSON.stringify(chat.transcript), chat.turns, now(), notify ? t : chat.notified_at || 0, chat.id);
+    if (notify) {
+      const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      await bot.notify(`<b>Клиент ответил в чате на сайте</b>\n${esc(message.slice(0, 300))}\n\nОтветить: ${staffUrl}/#dialog-${chat.id}`);
+    }
+    return { chatId: chat.id, reply: null, human: true, options: [], map: chat.map, leadId: chat.lead_id || null };
+  }
+
   async function reply({ chatId, text, ip, page, utm, context }) {
-    if (!client) throw new HttpError(503, 'ai_off', 'Консультант временно недоступен');
     const message = String(text || '').trim().slice(0, MAX_TEXT);
     if (!message) throw new HttpError(400, 'empty');
 
     let chat = loadChat(chatId);
+    if (chat && (chat.human_until || 0) > Date.now()) return toOwner(chat, message);
+    if (!client) throw new HttpError(503, 'ai_off', 'Консультант временно недоступен');
     if (chat) {
       const stored = chat.messages;
       chat.messages = stored && stored.version === version ? stored.list : rebuildFromTranscript(chat.transcript);

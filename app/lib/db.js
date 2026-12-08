@@ -36,6 +36,12 @@ create table if not exists lead_notes (
   text text not null
 );
 create table if not exists settings (key text primary key, value text);
+create table if not exists visits (
+  day text not null,
+  vid text not null,        -- случайный номер браузера, без IP и куки
+  kind text not null,       -- visit: открыл сайт, open: открыл чат
+  primary key (day, vid, kind)
+);
 create table if not exists login_codes (
   id integer primary key autoincrement,
   code_hash text not null,
@@ -80,8 +86,11 @@ export function openDb(dataDir) {
   db.exec(SCHEMA);
   // Новые колонки для баз, созданных раньше
   const has = (table, col) => db.prepare(`pragma table_info(${table})`).all().some((c) => c.name === col);
-  for (const [table, col] of [['leads', 'quote'], ['leads', 'lost_reason']]) {
-    if (!has(table, col)) db.exec(`alter table ${table} add column ${col} text`);
+  const cols = [['leads', 'quote', 'text'], ['leads', 'lost_reason', 'text'],
+    ['chats', 'summary_title', 'text'], ['chats', 'summary', 'text'], ['chats', 'outcome', 'text'],
+    ['chats', 'summary_turns', 'integer'], ['chats', 'human_until', 'integer'], ['chats', 'notified_at', 'integer']];
+  for (const [table, col, type] of cols) {
+    if (!has(table, col)) db.exec(`alter table ${table} add column ${col} ${type}`);
   }
   return db;
 }
