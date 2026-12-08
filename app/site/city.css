@@ -87,7 +87,7 @@
 .c3-cta{min-height:48px;padding:6px 12px;font-size:15px}
 .c3-again{padding:4px 0;font-size:14px}
 .c3-auto{padding-left:0;font-size:12.5px}
-.c3-say{left:0;transform:none;white-space:normal;width:96px;text-align:center;font-size:11px;padding:5px 6px}
+.c3-say{left:0;top:auto;bottom:calc(100% - 10px);transform:none;white-space:normal;width:96px;text-align:center;font-size:11px;padding:5px 6px}
 .c3-fly.landed .c3-say{animation:none}}
 .c3-cta{display:inline-flex;align-items:center;justify-content:center;min-height:64px;padding:0 36px;border-radius:16px;background:var(--c3-coral);color:#fff;font:800 clamp(18px,2vw,22px)/1.15 Commissioner,sans-serif;text-decoration:none;border:0;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.16);text-align:center}
 .c3-cta:hover{filter:brightness(1.05)}
