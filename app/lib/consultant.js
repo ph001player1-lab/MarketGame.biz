@@ -21,7 +21,7 @@ export const PROCESSES = {
   sales: { ru: 'Продажи', en: 'Sales', launch: 600, monthly: 90 },
   marketing: { ru: 'Маркетинг', en: 'Marketing', launch: 900, monthly: 150 },
   ops: { ru: 'Производство', en: 'Production', launch: 1200, monthly: 120 },
-  finance: { ru: 'Бухгалтерия', en: 'Accounting', launch: 1500, monthly: 180 },
+  finance: { ru: 'Финансы', en: 'Finance', launch: 1500, monthly: 180 },
   logistics: { ru: 'Логистика', en: 'Logistics', launch: 900, monthly: 90 },
   hr: { ru: 'Персонал', en: 'HR', launch: 600, monthly: 60 }
 };
