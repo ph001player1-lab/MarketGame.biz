@@ -1,6 +1,4 @@
-node_modules/
-_site/
-.DS_Store
 app/node_modules/
 app/data/
 app/.env
+.DS_Store
