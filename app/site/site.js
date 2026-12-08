@@ -1,22 +1,8 @@
-// Сайт marketgame.biz: блоки, которые играют сами, и консультант.
-// Игра (демо-офис) — в game.js, она берёт общие помощники из window.MG.
+// Сайт marketgame.biz: консультант. Вступительный ролик «Живой город» — в city.js.
 {
 const $=(s)=>document.querySelector(s);
 const esc=(t)=>String(t).replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const fmt=(n)=>n.toLocaleString('ru-RU').replace(/ /g,' ');
-const wait=(ms)=>new Promise((r)=>setTimeout(r,reduce?Math.min(ms,250):ms));
-
-/* ============ схема бизнеса на первом экране ============ */
-const scheme=$('#scheme');
-const MODE={now:[22,'офисных сотрудников нужно найти и удержать'],ai:[6,'сильных людей — по одному на процесс. Остальное делает ИИ']};
-function setMode(m){scheme.dataset.mode=m;scheme.querySelectorAll('.seg2 button').forEach((b)=>b.setAttribute('aria-pressed',b.dataset.mode===m?'true':'false'));$('#cnt').textContent=MODE[m][0];$('#cntT').textContent=MODE[m][1];}
-scheme.querySelectorAll('.seg2 button').forEach((b)=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
-scheme.querySelectorAll('.dept').forEach((d)=>d.addEventListener('click',()=>{
-  const el=document.getElementById('p-'+d.dataset.go);if(!el)return;
-  el.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});
-  el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),2200);
-}));
 
 /* ============ консультант Market Game ============
    Если на сервере есть ключ Claude API, разговор ведёт ИИ (/api/chat):
@@ -232,120 +218,8 @@ document.addEventListener('click',(e)=>{
 });
 document.addEventListener('keydown',(e)=>{if(e.key==='Escape'&&!bot.hidden)closeBot();});
 
-/* ============ блоки, которые играют сами ============
-   Блок играет, пока он на экране и его не трогают; на наведение мыши
-   встаёт на паузу. Первый клик или нажатие клавиши внутри — и дальше
-   блоком управляет посетитель. «Уменьшить движение» в системе — блоки
-   сами не играют. */
-function autoplay(el,step,ms,bar,hoverEl){
-  const st={vis:false,hover:false,off:false};
-  const badge=el.querySelector('[data-play]');
-  if(reduce){st.off=true;if(badge)badge.querySelector('span').textContent='Нажмите и попробуйте';if(bar)bar.classList.add('off');return st;}
-  if(bar)bar.style.setProperty('--ms',ms+'ms');
-  const kick=()=>{if(!bar)return;bar.classList.remove('run');void bar.offsetWidth;bar.classList.add('run');};
-  let t=setInterval(()=>{if(!st.off&&st.vis&&!st.hover){step();kick();}},ms);
-  new IntersectionObserver(([e])=>{st.vis=e.isIntersecting;if(st.vis)kick();},{threshold:.35}).observe(el);
-  const hv=hoverEl||el;
-  hv.addEventListener('pointerenter',(e)=>{if(e.pointerType==='mouse')st.hover=true;});
-  hv.addEventListener('pointerleave',()=>{st.hover=false;});
-  st.stop=()=>{if(st.off)return;st.off=true;clearInterval(t);if(bar)bar.classList.add('off');
-    if(badge){badge.classList.add('play--you');badge.querySelector('span').textContent='Вы управляете';}};
-  el.addEventListener('pointerdown',st.stop,true);
-  el.addEventListener('keydown',(e)=>{if(e.key==='Enter'||e.key===' ')st.stop();},true);
-  return st;
-}
-
-/* 1. Схема бизнеса: «Сейчас» ↔ «С Market Game» */
-autoplay(scheme,()=>setMode(scheme.dataset.mode==='now'?'ai':'now'),3400,scheme.querySelector('[data-bar]'));
-
-/* 2. Процессы: подсветка идёт по строкам, клик выбирает строку */
-{
-  const box=$('#processes'),rows=[...box.querySelectorAll('.proc')];let k=-1;
-  const show=(i)=>{rows.forEach((r,j)=>r.classList.toggle('on',j===i));k=i;};
-  rows.forEach((r,i)=>r.addEventListener('click',()=>show(i)));
-  autoplay(box,()=>show((k+1)%rows.length),3200,null,box.querySelector('.procs'));
-}
-
-/* 3. ИИ-менеджер: диалоги играются сами, вопрос можно задать самому */
-{
-  const SC=[
-   {h:'WhatsApp · 23:40 · автомойка и детейлинг',m:[['c','Сколько стоит детейлинг для кроссовера?'],['a','Добрый вечер! Комплекс для кроссовера — 4 500 ฿, займёт 5 часов. Сейчас акция: керамика салона в подарок. Удобно завтра в 10:00 или в 14:00?'],['c','Давайте в 14'],['a','Записал на завтра, 14:00. Пришлю напоминание за час. Как к вам обращаться?']],f:'Сделка передана продавцу: клиент записан, акция применена.',
-    ask:{'А скидка есть?':'Скидку на комплекс не даём, но керамика салона сейчас в подарок — это 1 200 ฿ выгоды. Записать вас?','Можно сегодня?':'Сегодня всё занято, ближайшее — завтра в 10:00. Поставить вас?','Сколько по времени?':'Около 5 часов. Можно оставить машину утром и забрать вечером — пришлю фото готовой.'}},
-   {h:'Telegram · 07:15 · прокат скутеров',m:[['c','Нужен скутер на неделю, доставка в Карон'],['a','Доброе утро! Honda Click — 1 500 ฿ за неделю, доставка в Карон бесплатно. Привезти сегодня к 12:00?'],['c','Да, к 12'],['a','Готово: сегодня в 12:00, Карон. Курьер напишет за 15 минут. Нужен второй шлем?']],f:'Сделка передана продавцу: бронь, доставка и допродажа шлема.',
-    ask:{'А скидка есть?':'При аренде от двух недель — минус 10%. Оформить сразу на две?','Нужен депозит?':'Депозит 3 000 ฿ или паспорт — вернём, когда сдадите скутер.','Есть побольше?':'Есть Yamaha NMAX — 2 100 ฿ за неделю, тоже с доставкой. Поменять?'}},
-   {h:'WhatsApp · 21:05 · салон красоты',m:[['c','Можно на маникюр в субботу?'],['a','Добрый вечер! В субботу свободно 11:00 и 15:30, мастер Анна. Маникюр с покрытием — 900 ฿. Какое время удобнее?'],['c','15:30'],['a','Записала вас на субботу, 15:30, к Анне. Напомню в пятницу вечером. Как вас зовут?']],f:'Запись в календаре мастера, клиент получит напоминание.',
-    ask:{'А скидка есть?':'На первое посещение — минус 15%. Ваша цена — 765 ฿.','Сколько длится?':'Около полутора часов вместе с покрытием.','А педикюр?':'Можно сразу после маникюра, в 17:00 — 1 200 ฿. Добавить?'}}
-  ];
-  const box=$('#chat'),logEl=$('#chatLog'),f=$('#chatF'),ask=$('#chatAsk');
-  let cur=0,run=0,busy=false;
-  const bub=(w,t)=>{const p=document.createElement('p');p.className='b b--'+w;p.textContent=t;logEl.appendChild(p);return p;};
-  const sleep=(ms)=>new Promise((r)=>setTimeout(r,ms));
-  function chips(){const sc=SC[cur];ask.innerHTML=Object.keys(sc.ask).map((q)=>`<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('');}
-  async function play(i,instant){
-    const my=++run;cur=i;const sc=SC[i];
-    $('#chatH').textContent='Пример диалога · '+sc.h;logEl.innerHTML='';f.hidden=true;chips();
-    for(const [w,t] of sc.m){
-      if(!instant){const ty=w==='a'?bub('t','ИИ-менеджер печатает…'):null;await sleep(w==='a'?900:700);if(my!==run)return;if(ty)ty.remove();}
-      bub(w,t);
-    }
-    if(!instant){await sleep(500);if(my!==run)return;}
-    f.textContent=sc.f;f.hidden=false;
-  }
-  play(0,reduce);
-  const ap=autoplay(box,()=>{if(!busy)play((cur+1)%SC.length,false);},9000);
-  ask.addEventListener('click',async(e)=>{
-    const b=e.target.closest('button');if(!b||busy)return;
-    const q=b.dataset.q,sc=SC[cur];
-    if(f.hidden){run++;await play(cur,true);}
-    busy=true;b.remove();bub('c',q);const ty=bub('t','ИИ-менеджер печатает…');await sleep(reduce?100:900);ty.remove();bub('a',sc.ask[q]);busy=false;
-    if(!ask.children.length)ask.innerHTML='<span class="mut" style="font-size:13px;color:#6B6559">В рабочей версии ИИ отвечает на любой вопрос — по вашему скрипту и прайсу.</span>';
-  });
-}
-
-/* 4. Контент-завод: бриф проходит по цепочке */
-{
-  const BR={
-   'Акция на детейлинг':['Акция: детейлинг минус 20% до конца месяца. Для владельцев кроссоверов в городе.','План на неделю: 5 постов, 2 ролика, 3 объявления. Каналы: Instagram, Telegram и карты.','Пост: «Ваш кроссовер заслужил выходной. Детейлинг за 5 часов — и минус 20% до конца месяца».','Публикации в понедельник, среду и пятницу в 18:00. В комментариях отвечает про цену и время и записывает.','Три варианта объявлений. Бюджет уходит к тому, что приносит больше заявок.','В Telegram владельцу: сколько заявок и почём — по каждому каналу.'],
-   'Новая услуга':['Запускаем химчистку салона. Для семей с детьми и владельцев такси.','План: знакомство с услугой, фото до и после, отзывы. 4 поста, ролик, 2 объявления.','Ролик: «Сок, песок и собака — через 3 часа салон как новый».','Публикует до и после, на вопрос «сколько стоит» отвечает и записывает прямо в чате.','Объявления на семьи в радиусе 5 км, тест двух предложений.','Отчёт: сколько записей на новую услугу и сколько стоила каждая заявка.'],
-   'Ищем мастера':['Ищем мастера-детейлера с опытом от двух лет.','План: пост-вакансия, ролик «один день в студии», объявления на мастеров.','Вакансия: «Сильный мастер? У нас свой график, процент и очередь клиентов».','Публикует в профильных группах, отвечает кандидатам и передаёт их ИИ-рекрутеру.','Объявления на мастеров в городе, отсев по опыту — в первом же чате.','Отчёт: сколько откликов и сколько кандидатов дошло до собеседования.']
-  };
-  const NAMES=['Бриф маркетолога','ИИ-маркетолог','Контент-завод','ИИ-SMM','ИИ-таргетолог','Отчёт'];
-  const box=$('#marketing'),items=[...box.querySelectorAll('#flow li')],keys=Object.keys(BR),bb=$('#mkBriefs');
-  let brief=keys[0],i=-1,auto=null;
-  bb.innerHTML=keys.map((k)=>`<button type="button" data-b="${esc(k)}" aria-pressed="false">${esc(k)}</button>`).join('');
-  function show(n){i=n;items.forEach((li,j)=>{li.classList.toggle('on',j===n);li.classList.toggle('done',j<n);});
-    $('#mkStep').textContent=`${NAMES[n]} · пример`;$('#mkText').textContent=BR[brief][n];
-    bb.querySelectorAll('button').forEach((b)=>b.setAttribute('aria-pressed',b.dataset.b===brief?'true':'false'));}
-  show(0);
-  autoplay(box,()=>{if(i>=5){brief=keys[(keys.indexOf(brief)+1)%keys.length];show(0);}else show(i+1);},2300,null,$('#flow'));
-  items.forEach((li,j)=>li.addEventListener('click',()=>{clearInterval(auto);show(j);}));
-  bb.addEventListener('click',(e)=>{const b=e.target.closest('button');if(!b)return;brief=b.dataset.b;clearInterval(auto);show(0);
-    if(!reduce)auto=setInterval(()=>{if(i>=5)clearInterval(auto);else show(i+1);},1400);});
-}
-
-/* 5. Цены: набор собирается сам, бонус открывается с третьим процессом */
-{
-  const box=$('#prices'),cards=[...box.querySelectorAll('.price')];
-  const SEQ=[[],['Продажи'],['Продажи','Маркетинг'],['Продажи','Маркетинг','Финансы'],['Продажи','Маркетинг','Финансы']];let k=0;
-  function total(){
-    const on=cards.filter((c)=>c.getAttribute('aria-pressed')==='true');
-    const a=on.reduce((s,c)=>s+ +c.dataset.a,0),m=on.reduce((s,c)=>s+ +c.dataset.m,0);
-    $('#tSel').textContent=on.length?on.map((c)=>c.dataset.p).join(' + '):'Выберите процессы';
-    $('#tSum').textContent=on.length?`Запуск ${usd(a)} · подписка ${usd(m)} в месяц`:'Запуск и подписка посчитаются сами';
-    const left=3-on.length,tb=$('#tBonus');
-    tb.textContent=left>0?`Ещё ${left} ${left===1?'процесс':'процесса'} — и бонус-игра бесплатно`:'Бонус открыт: живая карта бизнеса и порталы в стиле каждого — бесплатно';
-    tb.classList.toggle('open',left<=0);
-  }
-  const set=(list)=>{cards.forEach((c)=>c.setAttribute('aria-pressed',list.includes(c.dataset.p)?'true':'false'));total();};
-  cards.forEach((c)=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true');total();}));
-  set(reduce?['Продажи']:[]);
-  autoplay(box,()=>{k=(k+1)%SEQ.length;set(SEQ[k]);},2400,null,$('#priceGrid'));
-}
-
-/* плавающая кнопка консультанта не нужна, пока видна игра: там своя */
-/* плавающая кнопка не нужна, пока видны ролик-город, первый экран или игра: там свои кнопки */
+/* плавающая кнопка не нужна, пока виден ролик: у него свои кнопки */
 let gameSeen=true;const seen=new Map();
 const io=new IntersectionObserver((en)=>{en.forEach((e)=>seen.set(e.target,e.isIntersecting));gameSeen=[...seen.values()].some(Boolean);launch.hidden=gameSeen||!bot.hidden;},{threshold:.25});
-io.observe($('#game'));io.observe($('.hero'));if($('#intro')){io.observe($('#intro'));io.observe($('#intro .c3-bar'));}
-window.MG={autoplay,openBot,reduce,esc,wait,fmt};
+if($('#intro')){io.observe($('#intro'));io.observe($('#intro .c3-bar'));}
 }
