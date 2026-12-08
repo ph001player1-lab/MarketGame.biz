@@ -274,6 +274,7 @@ async function openBot(how){
 }
 function closeBot(){bot.hidden=true;launch.hidden=gameSeen;document.body.style.overflow='';if(opener&&opener.focus)opener.focus();}
 document.addEventListener('click',(e)=>{
+  if(e.target.closest('#mapMore')){const m=$('#bmap'),open=m.classList.toggle('map--open');e.target.closest('#mapMore').setAttribute('aria-expanded',String(open));e.target.closest('#mapMore').textContent=open?'Свернуть':'Крупнее';return;}
   const st=e.target.closest('[data-style]');if(st){pickStyle(st.dataset.style);return;}
   if(e.target.closest('[data-order]')){if(bot.hidden)openBot('order');me(ORDER);orderForm();return;}
   const o=e.target.closest('[data-bot]');if(o){openBot(o.getAttribute('data-bot'));return;}
