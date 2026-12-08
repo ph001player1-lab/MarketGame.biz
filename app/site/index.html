@@ -287,6 +287,11 @@ details p{color:var(--mute);margin:0 0 16px}
   .map:not(.map--open) .map__hint{display:none}
   .map--open .city{margin-top:8px}
 }
+/* телефон: сверху только крестик — заголовка и кнопки заказа нет, заказ остаётся подсказкой в разговоре */
+@media (max-width:600px){
+  .bot__head{justify-content:flex-end;padding:2px 6px;padding-top:max(2px,env(safe-area-inset-top,0px));border-bottom:0}
+  .bot__head>div,.bot__quick{display:none}
+}
 @media (min-width:900px) and (min-height:560px){
   .bot__panel{top:50%;left:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(980px,94vw);height:min(660px,90vh);
     border:0;border-radius:22px;overflow:hidden;box-shadow:0 30px 90px rgba(0,0,0,.4);padding-bottom:0;
