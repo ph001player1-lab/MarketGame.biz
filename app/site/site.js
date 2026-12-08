@@ -22,7 +22,7 @@ const PITCH={
  'Персонал':'ИИ-рекрутер отбирает кандидатов, помощник вводит новичков в работу'
 };
 const MAPN=[['Маркетинг','Маркетинг'],['Продажи','Продажи'],['Производство','Производство'],['Финансы','Финансы'],['Логистика','Логистика'],['Персонал','Персонал']];
-const IND=['Прокат','Автосервис или мойка','Туры и трансферы','Салон или клиника','Недвижимость','Производство','Другое'];
+const IND=['Услуги','Торговля','Производство','Общепит','Салон или клиника','Стройка и ремонт','Другое'];
 const SIZE=['1–5','6–15','16–50','Больше 50'];
 const FAQ={
  'Сколько стоит?':'Платите за каждый процесс: запуск разово и подписку в месяц. Продажи — от $600 за запуск и $90 в месяц. Точную цену называем после аудита.',
@@ -118,7 +118,7 @@ function toScript(){
 
 /* ---------- сценарий ---------- */
 const STEPS={
- hello:()=>bsay('Здравствуйте! Я консультант Market Game.\nЗа пару минут соберу схему вашего бизнеса: какие процессы можно отдать ИИ и где вам хватит одного сильного человека вместо отдела.').then(()=>{bstep='hello';setChips([ORDER,'Соберём схему','Сначала вопрос']);}),
+ hello:()=>bsay('Здравствуйте! Я консультант Market Game.\nЗа пару минут соберу схему вашего бизнеса: какие процессы можно отдать ИИ и где вам хватит одного сильного человека вместо отдела.').then(()=>{bstep='hello';setChips(FIRST);}),
  industry:()=>bsay('Чем занимается ваш бизнес?').then(()=>{bstep='industry';setChips(IND);}),
  size:()=>bsay('Сколько у вас сотрудников?').then(()=>{bstep='size';setChips(SIZE);}),
  procs:()=>bsay('Какие процессы есть в вашем бизнесе? Можно выбрать несколько.').then(()=>{bstep='procs';setChips(MAPN.map((m)=>m[0]),true);}),
@@ -139,6 +139,9 @@ function result(){
 /* ---------- заявка на консультацию: имя, контакт и число сотрудников, затем подтверждение ---------- */
 const VIAS=['WhatsApp','Telegram','Телефон'];
 const ORDER='Заказать консультацию';
+/* быстрые ответы на первое приветствие: заказ, две частые боли и цена */
+const FIRST=[ORDER,'Теряем заявки','Не хватает людей','Сколько стоит?'];
+const SEED={'Теряем заявки':['Продажи','заявки — это продажи'],'Не хватает людей':['Персонал','люди — это персонал']};
 const isMax=(t)=>/(^|[^a-zа-яё0-9_@])(max|макс)([^a-zа-яё0-9_]|$)/i.test(t);
 function checkContact(via,c){
   if(isMax(c))return 'С мессенджером MAX мы не работаем. Укажите телефон, WhatsApp или Telegram.';
@@ -203,7 +206,10 @@ function faqChips(last){setChips(Object.keys(FAQ).concat([last]));}
 function answer(v){
   if(v===ORDER||v==='Оставить контакт'||/^заказать консультацию/i.test(v)){me(v);orderForm();return;}
   if(mode==='ai'){me(v);aiSend(v);return;}
-  if(bstep==='hello'){me(v);if(v==='Соберём схему')STEPS.industry();else bsay('Спрашивайте. Например:').then(()=>{bstep='faq';faqChips('Соберём схему');});return;}
+  if(bstep==='hello'){me(v);
+    if(SEED[v]){B.seed=SEED[v][0];bsay(`Понял: ${SEED[v][1]}, отмечу их красным. Соберём схему вашего бизнеса — это минута.`);STEPS.industry();return;}
+    if(FAQ[v]){bsay(FAQ[v]).then(()=>{bstep='faq';faqChips('Соберём схему');});return;}
+    if(v==='Соберём схему')STEPS.industry();else bsay('Спрашивайте. Например:').then(()=>{bstep='faq';faqChips('Соберём схему');});return;}
   if(bstep==='faq'||bstep==='faq2'){me(v);if(v==='Соберём схему'){STEPS.industry();return;}if(v==='Оставить контакт'){contactForm();return;}const back=bstep;
     bsay(FAQ[v]||'Подробно ответит команда: оставьте контакт, и вам напишут.').then(()=>{bstep=back;faqChips(back==='faq'?'Соберём схему':ORDER);});return;}
   if(bstep==='industry'){B.industry=v;me(v);drawMap();STEPS.size();return;}
@@ -212,7 +218,7 @@ function answer(v){
 }
 bchips.addEventListener('click',(e)=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.hasAttribute('data-go')){const list=sel.slice();me(list.join(', '));if(bstep==='procs'){B.procs=list;drawMap();STEPS.pains();}else if(bstep==='pains'){B.pains=list;result();}return;}
+  if(b.hasAttribute('data-go')){const list=sel.slice();me(list.join(', '));if(bstep==='procs'){B.procs=B.seed&&!list.includes(B.seed)?list.concat([B.seed]):list;drawMap();STEPS.pains();}else if(bstep==='pains'){B.pains=B.seed&&!list.includes(B.seed)?list.concat([B.seed]):list;result();}return;}
   const v=b.getAttribute('data-v');
   if(b.hasAttribute('aria-pressed')){const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on?'true':'false');sel=on?sel.concat([v]):sel.filter((x)=>x!==v);bchips.querySelector('[data-go]').disabled=!sel.length;return;}
   answer(v);
@@ -265,7 +271,7 @@ async function openBot(how){
   if(sub)sub.textContent=c.ai?'ИИ · отвечает сразу':'отвечает сразу';
   if(c.ai){
     mode='ai';drawStyles();
-    bsay('Здравствуйте! Я консультант Market Game, я — ИИ.\nРасскажите, чем занимается ваш бизнес и сколько в нём людей — соберу схему и покажу, что можно отдать ИИ уже сейчас. Или сразу закажите консультацию с менеджером.').then(()=>setChips([ORDER,'Прокат','Автосервис','Сколько стоит?']));
+    bsay('Здравствуйте! Я консультант Market Game, я — ИИ.\nРасскажите, чем занимается ваш бизнес и сколько в нём людей — соберу схему и покажу, что можно отдать ИИ уже сейчас. Или сразу закажите консультацию с менеджером.').then(()=>setChips(FIRST));
   }else{
     mode='script';
     if(how==='map'){bsay('Здравствуйте! Я консультант Market Game. Соберём схему вашего бизнеса: четыре вопроса.');STEPS.industry();}
