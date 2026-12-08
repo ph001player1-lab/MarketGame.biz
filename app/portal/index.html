@@ -182,6 +182,13 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
 .pp h3{grid-column:1/-1;margin:0;font-size:17px}
 .pp .full{grid-column:1/-1}
 .pp textarea{min-height:84px}
+.pf__h{font-weight:600;font-size:12px;color:var(--mute)}
+.pf__fx{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:14px;background:var(--soft);border-radius:12px;padding:9px 12px}
+.pf__own{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;color:var(--mute)}
+.pf__own input{width:80px;padding:5px 8px}
+.pf__own small{font-size:12px}
+.conv{font-weight:600;font-size:12.5px;color:var(--mute)}
+.conv b{color:var(--ink)}
 .pf__save{position:sticky;bottom:10px;display:flex;gap:10px;align-items:center;justify-self:start;background:var(--bg);padding:6px;border-radius:12px}
 /* настройка ботов */
 .kb{display:grid;gap:10px}
@@ -516,7 +523,8 @@ async function openLead(id) {
   renderLead(lead);
 }
 function renderLead(l) {
-  const q = l.quote && l.quote.launch ? `${money(l.quote.launch, l.quote.currency)} запуск + ${money(l.quote.monthly, l.quote.currency)} в месяц` : '';
+  const qb = l.quote && l.quote.base;
+  const q = l.quote && l.quote.launch ? `${money(l.quote.launch, l.quote.currency)} запуск + ${money(l.quote.monthly, l.quote.currency)} в месяц${qb ? ` (${money(qb.launch, qb.currency)} + ${money(qb.monthly, qb.currency)})` : ''}` : '';
   openSheet(`
     <div class="sheet__top"><h2 id="sheetTitle">№ ${l.id} · ${esc(l.name)}</h2><button class="btn btn--ghost btn--sm" data-close>Закрыть</button></div>
     <div class="box"><h3>Контакт</h3><dl class="kv">
@@ -731,25 +739,51 @@ $('#models').onclick = async (e) => {
 };
 
 /* ---------- прайс ---------- */
-let PRICES = null;
+let PRICES = null, FX = null;
+const CUR_NAME = { USD: 'доллары', EUR: 'евро', RUB: 'рубли' };
+const roundIn = (cur, v) => (cur === 'RUB' ? (v >= 1000 ? Math.round(v / 1000) * 1000 : Math.round(v / 100) * 100) : (v >= 100 ? Math.round(v / 10) * 10 : Math.round(v)));
+function conv(n, from, to) {
+  if (from === to) return Number(n) || 0;
+  const rub = { RUB: 1, USD: FX && FX.USD, EUR: FX && FX.EUR };
+  if (!rub[from] || !rub[to]) return null;
+  return roundIn(to, (Number(n) || 0) * rub[from] / rub[to]);
+}
+// под каждой ценой: сколько это в других валютах; валюта для клиентов — жирным
+function convLine(n, base, client) {
+  const parts = ['RUB', 'USD', 'EUR'].filter((c) => c !== base).map((c) => { const v = conv(n, base, c); return v == null ? null : c === client ? `<b>${money(v, c)}</b>` : money(v, c); }).filter(Boolean);
+  return parts.length ? '≈ ' + parts.join(' · ') : 'курс ещё не получен';
+}
+function updateConv() {
+  const f = $('#priceForm'); if (!f.elements.currency) return;
+  const base = f.elements.currency.value, client = f.elements.client.value;
+  for (const el of f.querySelectorAll('[data-conv]')) el.innerHTML = convLine(el.closest('label').querySelector('input').value, base, client);
+}
 async function loadPrices() { renderPrices(await api('/prices')); }
 function renderPrices(d) {
-  PRICES = d.prices;
-  const p = d.prices;
+  PRICES = d.prices; FX = d.fx;
+  const p = d.prices, fx = d.fx;
+  const n2 = (v) => (v == null ? '—' : Number(v).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const day = fx.date ? fmtDay(fx.date) : '';
+  const rateTxt = fx.USD ? `${fx.source === 'manual' ? 'Свой курс' : `Курс ЦБ РФ${day ? ' на ' + day : ''}`}: $1 = ${n2(fx.USD)} ₽, €1 = ${n2(fx.EUR)} ₽` : 'Курс ЦБ ещё не получен — пока клиентам цены называются в валюте прайса.';
+  const clientNote = d.client === p.currency ? `Консультант называет цены в валюте прайса.` : `Консультант называет клиентам цены в валюте «${CUR_NAME[d.client]}» — они выделены жирным, округлены${d.client === 'RUB' ? ' до тысяч' : ' до десятков'}.`;
   $('#priceForm').innerHTML = `<div class="pf__top">
-      <label>Валюта<select name="currency">${d.currencies.map((c) => `<option${c === p.currency ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
+      <label>Валюта прайса<select name="currency">${d.currencies.map((c) => `<option value="${c}"${c === p.currency ? ' selected' : ''}>${CUR_NAME[c]}</option>`).join('')}</select><small class="pf__h">в ней вы вводите цены</small></label>
+      <label>Валюта для клиентов<select name="client">${d.currencies.map((c) => `<option value="${c}"${c === p.client ? ' selected' : ''}>${CUR_NAME[c]}</option>`).join('')}</select><small class="pf__h">в ней консультант называет цены</small></label>
       <label class="pf__chk"><input type="checkbox" name="show"${p.show ? ' checked' : ''}> Консультант называет цены клиентам</label>
       <label class="grow">Что входит в подписку<input name="note" value="${esc(p.note)}"></label>
     </div>
-    <p class="ex__d" style="margin:0">${p.show ? 'Бот называет цены из таблицы и сумму набора, которую считает сервер.' : 'Цены выключены: бот не называет их даже примерно и зовёт на консультацию. В заявке сумма всё равно считается — для вас.'}</p>
+    <div class="pf__fx"><span>${esc(rateTxt)}${fx.source === 'cbr' ? ' · обновляется сам каждый день' : ''}</span>
+      <span class="pf__own">Свой курс: $1 = <input name="rateUsd" inputmode="decimal" value="${p.rateUsd ?? ''}" placeholder="ЦБ"> ₽ · €1 = <input name="rateEur" inputmode="decimal" value="${p.rateEur ?? ''}" placeholder="ЦБ"> ₽ <small>пусто — курс ЦБ</small></span></div>
+    <p class="ex__d" style="margin:0">${p.show ? esc(clientNote) : 'Цены выключены: бот не называет их даже примерно и зовёт на консультацию. В заявке сумма всё равно считается — для вас.'}</p>
     <div class="pf__grid">${Object.entries(p.items).map(([k, it]) => `<div class="pp" data-key="${k}">
       <h3>${esc(it.ru)}</h3>
-      <label>Запуск, разово<input name="launch" type="number" min="0" step="1" value="${it.launch}" required></label>
-      <label>Подписка в месяц<input name="monthly" type="number" min="0" step="1" value="${it.monthly}" required></label>
+      <label>Запуск, разово<input name="launch" type="number" min="0" step="1" value="${it.launch}" required><small class="conv" data-conv></small></label>
+      <label>Подписка в месяц<input name="monthly" type="number" min="0" step="1" value="${it.monthly}" required><small class="conv" data-conv></small></label>
       <label class="full">Что делает ИИ<textarea name="does">${esc(it.does)}</textarea></label>
       <label class="full">Кто нужен из людей<input name="people" value="${esc(it.people)}"></label>
     </div>`).join('')}</div>
     <div class="pf__save"><button class="btn" type="submit">Сохранить прайс</button><span class="ex__d">Начнёт действовать со следующего сообщения консультанта.</span></div>`;
+  updateConv();
 }
 $('#priceForm').onsubmit = async (e) => {
   e.preventDefault();
@@ -759,10 +793,14 @@ $('#priceForm').onsubmit = async (e) => {
     const v = (n) => card.querySelector(`[name="${n}"]`).value;
     items[card.dataset.key] = { launch: v('launch'), monthly: v('monthly'), does: v('does'), people: v('people') };
   }
-  try { renderPrices(await api('/prices', { currency: f.elements.currency.value, show: f.elements.show.checked, note: f.elements.note.value, items })); toast('Прайс сохранён'); }
-  catch (err) { toast(err.message); }
+  try {
+    renderPrices(await api('/prices', { currency: f.elements.currency.value, client: f.elements.client.value, show: f.elements.show.checked, note: f.elements.note.value,
+      rateUsd: f.elements.rateUsd.value.trim(), rateEur: f.elements.rateEur.value.trim(), items }));
+    toast('Прайс сохранён');
+  } catch (err) { toast(err.message); }
 };
-$('#priceForm').onchange = (e) => { if (e.target.name === 'show') e.target.form.requestSubmit(); };
+$('#priceForm').onchange = (e) => { if (e.target.name === 'show') e.target.form.requestSubmit(); else updateConv(); };
+$('#priceForm').oninput = (e) => { if (e.target.name === 'launch' || e.target.name === 'monthly') updateConv(); };
 
 /* ---------- настройка ботов ---------- */
 $('#botSettings').onclick = () => openBotSettings().catch((e) => toast(e.message));

@@ -34,15 +34,44 @@ export const OLD_NOTES = ['В подписку входят сервер, бэк
 export const KEYS = Object.keys(DEFAULT_PRICES.items);
 export const CURRENCIES = { USD: '$', EUR: '€', RUB: '₽' };
 
-// Живые объекты: их содержимое заменяет applyPrices
+// Живые объекты: их содержимое заменяет applyPrices.
+// currency — валюта прайса (в ней владелец вводит цены), client — валюта, в
+// которой консультант называет цены клиентам. rub — сколько рублей стоит
+// единица валюты (курс ЦБ или свой), по нему цены переводятся и округляются.
 export const PROCESSES = structuredClone(DEFAULT_PRICES.items);
-export const PRICING = { currency: DEFAULT_PRICES.currency, show: DEFAULT_PRICES.show, note: DEFAULT_PRICES.note };
+export const PRICING = { currency: DEFAULT_PRICES.currency, client: 'RUB', show: DEFAULT_PRICES.show, note: DEFAULT_PRICES.note,
+  rub: { RUB: 1, USD: null, EUR: null }, fxDate: null, fxSource: null };
 
-export function applyPrices(p) {
+export function applyPrices(p, fx = {}) {
   for (const k of KEYS) PROCESSES[k] = { ...DEFAULT_PRICES.items[k], ...(p.items?.[k] || {}) };
   PRICING.currency = CURRENCIES[p.currency] ? p.currency : 'USD';
+  PRICING.client = CURRENCIES[p.client] ? p.client : 'RUB';
   PRICING.show = p.show !== false;
   PRICING.note = typeof p.note === 'string' ? p.note : DEFAULT_PRICES.note;
+  PRICING.rub = { RUB: 1, USD: Number(fx.USD) || null, EUR: Number(fx.EUR) || null };
+  PRICING.fxDate = fx.date || null;
+  PRICING.fxSource = fx.source || null;
+}
+
+/** Округление при переводе: рубли — до тысяч, доллары и евро — до десятков. */
+export function roundIn(cur, v) {
+  if (cur === 'RUB') return v >= 1000 ? Math.round(v / 1000) * 1000 : Math.round(v / 100) * 100;
+  return v >= 100 ? Math.round(v / 10) * 10 : Math.round(v);
+}
+/** Сумма из валюты прайса в другую валюту, округлённая; null — курса нет. */
+export function convert(n, to, from = PRICING.currency) {
+  if (to === from) return Number(n) || 0;
+  const a = PRICING.rub[from], b = PRICING.rub[to];
+  if (!a || !b) return null;
+  return roundIn(to, (Number(n) || 0) * a / b);
+}
+/** Валюта для клиентов, если для неё есть курс; иначе — валюта прайса. */
+export function clientCurrency() {
+  return convert(1, PRICING.client) == null ? PRICING.currency : PRICING.client;
+}
+/** Цена процесса для клиента: запуск или подписка, уже в его валюте. */
+export function clientPrice(k, field) {
+  return convert(PROCESSES[k][field], clientCurrency());
 }
 
 export function money(n, cur = PRICING.currency) {
@@ -51,10 +80,16 @@ export function money(n, cur = PRICING.currency) {
   return `${CURRENCIES[cur] || '$'}${v.toLocaleString('en-US')}`;
 }
 
-/** Цена набора считается кодом, а не моделью. */
+/**
+ * Цена набора считается кодом, а не моделью: в валюте для клиентов (каждый
+ * процесс переведён и округлён отдельно, чтобы сумма сходилась с прайсом) и
+ * в валюте прайса — для владельца.
+ */
 export function quote(keys) {
   const list = [...new Set(keys)].filter((k) => PROCESSES[k]);
-  const launch = list.reduce((s, k) => s + PROCESSES[k].launch, 0);
-  const monthly = list.reduce((s, k) => s + PROCESSES[k].monthly, 0);
-  return { processes: list, launch, monthly, currency: PRICING.currency };
+  const cur = clientCurrency();
+  const sum = (f) => list.reduce((s, k) => s + f(k), 0);
+  const q = { processes: list, launch: sum((k) => clientPrice(k, 'launch')), monthly: sum((k) => clientPrice(k, 'monthly')), currency: cur };
+  if (cur !== PRICING.currency) q.base = { launch: sum((k) => PROCESSES[k].launch), monthly: sum((k) => PROCESSES[k].monthly), currency: PRICING.currency };
+  return q;
 }

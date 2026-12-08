@@ -80,7 +80,10 @@ export function createLeads({ db, bot, staffUrl }) {
     else if (lead.size) lines.push(`Сотрудников: ${escapeHtml(lead.size)}`);
     if (lead.processes.length) lines.push(`Процессы: ${escapeHtml(lead.processes.join(', '))}`);
     if (lead.pains.length) lines.push(`Красные зоны: ${escapeHtml(lead.pains.join(', '))}`);
-    if (lead.quote && lead.quote.launch) lines.push(`Набор: ${money(lead.quote.launch, lead.quote.currency)} запуск + ${money(lead.quote.monthly, lead.quote.currency)} в месяц`);
+    if (lead.quote && lead.quote.launch) {
+      const b = lead.quote.base;
+      lines.push(`Набор: ${money(lead.quote.launch, lead.quote.currency)} запуск + ${money(lead.quote.monthly, lead.quote.currency)} в месяц${b ? ` (${money(b.launch, b.currency)} + ${money(b.monthly, b.currency)})` : ''}`);
+    }
     if (lead.recommendation) lines.push(`Рекомендация: ${escapeHtml(lead.recommendation)}`);
     if (lead.comment) lines.push('', escapeHtml(lead.comment));
     lines.push('', `Открыть в портале: ${staffUrl}/#lead-${id}`);

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { getSetting, setSetting, parseJson, now } from './db.js';
 import { ROOT } from './env.js';
 import { MODELS, DEFAULT_MODEL } from './models.js';
-import { DEFAULT_PRICES, OLD_NOTES, KEYS, CURRENCIES, PROCESSES, PRICING, applyPrices, money } from './catalog.js';
+import { DEFAULT_PRICES, OLD_NOTES, KEYS, CURRENCIES, PROCESSES, PRICING, applyPrices, money, clientCurrency, clientPrice } from './catalog.js';
 
 export const STYLES = {
   friendly: { label: 'Дружелюбно', rule: 'Тепло и просто, как живой собеседник: короткие фразы, можно одно уместное эмодзи. 1–4 предложения.' },
@@ -58,6 +58,9 @@ export function createBotConfig({ db, defaultModel }) {
     for (const k of KEYS) items[k] = { ...DEFAULT_PRICES.items[k], ...(saved.items?.[k] || {}) };
     return {
       currency: CURRENCIES[saved.currency] ? saved.currency : DEFAULT_PRICES.currency,
+      client: CURRENCIES[saved.client] ? saved.client : 'RUB',
+      rateUsd: Number(saved.rateUsd) > 0 ? Number(saved.rateUsd) : null,
+      rateEur: Number(saved.rateEur) > 0 ? Number(saved.rateEur) : null,
       show: saved.show !== undefined ? saved.show !== false : DEFAULT_PRICES.show,
       note: typeof saved.note === 'string' && !OLD_NOTES.includes(saved.note) ? saved.note : DEFAULT_PRICES.note,
       items
@@ -65,7 +68,16 @@ export function createBotConfig({ db, defaultModel }) {
   }
   function setPrices(input = {}) {
     const cur = prices();
-    const next = { currency: CURRENCIES[input.currency] ? input.currency : cur.currency, show: input.show !== undefined ? Boolean(input.show) : cur.show,
+    const rate = (v, old, name) => {
+      if (v === undefined) return old;
+      if (v === null || v === '') return null;
+      const n = Number(String(v).replace(',', '.'));
+      if (!Number.isFinite(n) || n <= 0 || n > 100_000) throw new Error(`Курс ${name} — число больше нуля, пусто — курс ЦБ`);
+      return Math.round(n * 10000) / 10000;
+    };
+    const next = { currency: CURRENCIES[input.currency] ? input.currency : cur.currency, client: CURRENCIES[input.client] ? input.client : cur.client,
+      rateUsd: rate(input.rateUsd, cur.rateUsd, 'доллара'), rateEur: rate(input.rateEur, cur.rateEur, 'евро'),
+      show: input.show !== undefined ? Boolean(input.show) : cur.show,
       note: input.note !== undefined ? String(input.note).trim().slice(0, 400) : cur.note, items: {} };
     for (const k of KEYS) {
       const src = input.items?.[k] || {};
@@ -81,9 +93,35 @@ export function createBotConfig({ db, defaultModel }) {
         does: txt(src.does, was.does, 600), people: txt(src.people, was.people, 200) };
     }
     setSetting(db, 'prices', JSON.stringify(next));
-    applyPrices(next);
-    rev += 1;
+    apply();
     return next;
+  }
+
+  /* ---------- курс валют: ЦБ РФ раз в день, или свой ---------- */
+  function fxCbr() { return parseJson(getSetting(db, 'fx_cbr'), null); }
+  function fx() {
+    const p = prices(), cbr = fxCbr() || {};
+    const manual = p.rateUsd || p.rateEur;
+    return {
+      USD: p.rateUsd || cbr.USD || null, EUR: p.rateEur || cbr.EUR || null,
+      date: cbr.date || null, source: manual ? 'manual' : cbr.USD ? 'cbr' : null, cbr: cbr.USD ? cbr : null
+    };
+  }
+  function apply() {
+    const before = JSON.stringify([PRICING, PROCESSES]);
+    applyPrices(prices(), fx());
+    if (JSON.stringify([PRICING, PROCESSES]) !== before) rev += 1;
+  }
+  /** Забрать курс ЦБ (cbr-xml-daily.ru). fetchJson подменяется в тестах. */
+  async function refreshRates(fetchJson) {
+    const data = await fetchJson('https://www.cbr-xml-daily.ru/daily_json.js');
+    const v = (c) => { const x = data?.Valute?.[c]; const n = x && Number(x.Value) / Number(x.Nominal || 1); return n > 0 && n < 100_000 ? Math.round(n * 10000) / 10000 : null; };
+    const USD = v('USD'), EUR = v('EUR');
+    if (!USD || !EUR) throw new Error('в ответе ЦБ нет курса доллара и евро');
+    const date = String(data.Date || '').slice(0, 10) || null;
+    setSetting(db, 'fx_cbr', JSON.stringify({ USD, EUR, date, at: now() }));
+    apply();
+    return { USD, EUR, date };
   }
 
   /* ---------- база знаний ---------- */
@@ -124,12 +162,18 @@ export function createBotConfig({ db, defaultModel }) {
       '| Процесс | Ключ | Что делает ИИ | Кто нужен из людей |', '|---|---|---|---|', ...rows].join('\n');
   }
   function pricesBlock() {
+    const cur = clientCurrency();
     if (!PRICING.show) {
       return ['## Цены', '', 'Цены клиенту не называй, даже примерно и «от». Если спрашивают о стоимости — скажи, что её считает менеджер на консультации после разговора о бизнесе, и предложи заказать консультацию. Сумму из quote тоже не называй.'].join('\n');
     }
-    const rows = KEYS.map((k) => `| ${PROCESSES[k].ru} | ${money(PROCESSES[k].launch)} | ${money(PROCESSES[k].monthly)} |`);
+    const conv = cur !== PRICING.currency;
+    const cell = (k, f) => `${money(clientPrice(k, f), cur)}${conv ? ` (${money(PROCESSES[k][f])})` : ''}`;
+    const rows = KEYS.map((k) => `| ${PROCESSES[k].ru} | ${cell(k, 'launch')} | ${cell(k, 'monthly')} |`);
+    const NAMES = { RUB: 'рублях', USD: 'долларах', EUR: 'евро' };
+    const D = PRICING.fxDate ? PRICING.fxDate.split('-').reverse().join('.') : '';
+    const rateNote = conv ? `Цены в ${NAMES[cur]} переведены из ${NAMES[PRICING.currency]} по курсу ${PRICING.fxSource === 'manual' ? 'Market Game' : `ЦБ РФ${D ? ` на ${D}` : ''}`} и округлены. Называй клиенту цены в ${NAMES[cur]}; в скобках — цена в ${NAMES[PRICING.currency]}, её называй, только если клиент сам попросит.` : '';
     return ['## Цены', '', `Платят за каждый процесс: запуск разово и подписка в месяц. ${PRICING.note}`.trim(), '',
-      '| Процесс | Запуск | Подписка в месяц |', '|---|---|---|', ...rows, '',
+      '| Процесс | Запуск | Подписка в месяц |', '|---|---|---|', ...rows, '', ...(rateNote ? [rateNote, ''] : []),
       'Итоговую сумму набора считает сервер: её возвращает инструмент update_business_map в поле quote. Сам суммы не складывай и скидок не обещай. Цены выше — базовые, точная цена — после аудита. Начать можно с одного процесса, чаще всего начинают с продаж.'].join('\n');
   }
   function stylesBlock() {
@@ -145,9 +189,9 @@ export function createBotConfig({ db, defaultModel }) {
     return template.replace(/\{\{(\w+)\}\}/g, (_, id) => parts[id] ?? '').replace(/\n{3,}/g, '\n\n').trim();
   }
 
-  applyPrices(prices());
+  apply();
   return {
-    model, setModel, prices, setPrices, knowledge, setKnowledge, history, rollback, resetSection, system,
+    model, setModel, prices, setPrices, fx, refreshRates, knowledge, setKnowledge, history, rollback, resetSection, system,
     rev: () => rev,
     styleNote: (style) => (STYLES[style] ? `[Стиль ответа: ${STYLES[style].label}]` : '')
   };

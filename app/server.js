@@ -20,7 +20,7 @@ import { createConsultant, PROCESSES, quote } from './lib/consultant.js';
 import { createBotConfig, STYLES } from './lib/botconfig.js';
 import { createUsage } from './lib/usage.js';
 import { MODELS } from './lib/models.js';
-import { PRICING, CURRENCIES } from './lib/catalog.js';
+import { PRICING, CURRENCIES, clientCurrency, clientPrice } from './lib/catalog.js';
 import { createSetup } from './lib/setup.js';
 import { createDialogs } from './lib/dialogs.js';
 import { createMetrics } from './lib/metrics.js';
@@ -91,7 +91,8 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
   async function siteApi(req, res, url) {
     const ip = clientIp(req);
     if (url.pathname === '/api/config' && req.method === 'GET') {
-      const prices = PRICING.show ? { currency: PRICING.currency, items: Object.fromEntries(Object.entries(PROCESSES).map(([k, v]) => [k, { ru: v.ru, launch: v.launch, monthly: v.monthly }])) } : null;
+      // цены для простого сценария без ИИ — в валюте для клиентов, как их называет консультант
+      const prices = PRICING.show ? { currency: clientCurrency(), items: Object.fromEntries(Object.entries(PROCESSES).map(([k, v]) => [k, { ru: v.ru, launch: clientPrice(k, 'launch'), monthly: clientPrice(k, 'monthly') }])) } : null;
       return send(res, 200, { ai: consultant.enabled(), prices, styles: Object.fromEntries(Object.entries(STYLES).map(([k, v]) => [k, v.label])) });
     }
     if (url.pathname === '/api/health' && req.method === 'GET') {
@@ -249,11 +250,12 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
       return send(res, 200, metrics.snapshot());
     }
     // ---------- прайс ----------
-    if (p === '/prices' && req.method === 'GET') return send(res, 200, { prices: botcfg.prices(), currencies: Object.keys(CURRENCIES) });
+    const pricesView = () => ({ prices: botcfg.prices(), currencies: Object.keys(CURRENCIES), fx: botcfg.fx(), client: clientCurrency() });
+    if (p === '/prices' && req.method === 'GET') return send(res, 200, pricesView());
     if (p === '/prices' && req.method === 'POST') {
       const body = await readJson(req, 32_000);
       try { botcfg.setPrices(body); } catch (err) { throw new HttpError(400, 'bad_prices', err.message); }
-      return send(res, 200, { prices: botcfg.prices(), currencies: Object.keys(CURRENCIES) });
+      return send(res, 200, pricesView());
     }
     // ---------- настройка ботов ----------
     const botView = () => ({ knowledge: botcfg.knowledge(), history: botcfg.history().map((h, i) => ({ i, at: h.at, changed: h.changed })),
@@ -358,6 +360,12 @@ async function main() {
   app.expenses.start();
   app.dialogs.start();
   app.metrics.start();
+  // Курс ЦБ для цен в рублях: при запуске и каждые 6 часов (ЦБ обновляет его раз в день)
+  const fetchJson = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout(10_000) }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
+  const rates = () => app.botcfg.refreshRates(fetchJson).catch((err) => log.warn('[fx] курс ЦБ не получен:', err.message));
+  rates();
+  const fxTimer = setInterval(rates, 6 * 3600 * 1000);
+  fxTimer.unref();
 
   const stop = () => {
     log.info('[app] остановка');

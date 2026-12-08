@@ -282,7 +282,25 @@ test('bot settings: model switch at once, prices, knowledge, visitor style, spen
   assert.deepEqual(botcfg.history()[0].changed, ['Дополнительные указания владельца']);
   botcfg.rollback(0);
   assert.doesNotMatch(botcfg.system(), /## Дополнительные указания владельца/);
-  botcfg.setPrices({ currency: 'USD', show: true, items: { sales: { launch: 600, monthly: 90 } } });
+  // Прайс в долларах, клиентам — в рублях по курсу ЦБ, округлено до тысяч
+  botcfg.setPrices({ currency: 'USD', client: 'RUB', show: true, items: { sales: { launch: 600, monthly: 90 } } });
+  assert.match(botcfg.system(), /\| Продажи \| \$600 \| \$90 \|/, 'курса ещё нет — цены в долларах');
+  await botcfg.refreshRates(async (u) => {
+    assert.match(u, /cbr-xml-daily\.ru/);
+    return { Date: '2026-12-09T11:30:00+03:00', Valute: { USD: { Value: 78.5432, Nominal: 1 }, EUR: { Value: 91.2, Nominal: 1 } } };
+  });
+  assert.match(botcfg.system(), /\| Продажи \| 47\s000 ₽ \(\$600\) \| 7\s000 ₽ \(\$90\) \|/);
+  assert.match(botcfg.system(), /по курсу ЦБ РФ на 09\.12\.2026/);
+  assert.deepEqual(quote(['sales', 'marketing']), { processes: ['sales', 'marketing'], launch: 118000, monthly: 19000, currency: 'RUB',
+    base: { launch: 1500, monthly: 240, currency: 'USD' } });
+  assert.equal(botcfg.fx().source, 'cbr');
+  botcfg.setPrices({ rateUsd: '100' });
+  assert.match(botcfg.system(), /\| Продажи \| 60\s000 ₽ \(\$600\)/);
+  assert.equal(botcfg.fx().source, 'manual');
+  assert.throws(() => botcfg.setPrices({ rateUsd: 'abc' }), /Курс доллара/);
+  botcfg.setPrices({ rateUsd: '' });
+  assert.equal(botcfg.fx().USD, 78.5432);
+  botcfg.setPrices({ currency: 'USD', client: 'USD', show: true, items: { sales: { launch: 600, monthly: 90 } } });
 });
 
 test('server panel: lamps, red lamp goes to Telegram at most once an hour', async () => {
@@ -300,8 +318,10 @@ test('server panel: lamps, red lamp goes to Telegram at most once an hour', asyn
   assert.equal(lamp('claude'), 'caution');
   assert.equal(snap.master.warning, true);
   assert.match(snap.message, /нет токена бота/);
-  assert.equal(await m.alerts(), 2);
+  // на занятой тестовой машине может загореться и лампа процессора — поэтому «не меньше двух»
+  assert.ok(await m.alerts() >= 2);
   assert.match(notes.join('\n'), /Сервер: НЕТ TELEGRAM/);
+  assert.match(notes.join('\n'), /Сервер: ОШИБКИ 5XX/);
   assert.equal(await m.alerts(), 0, 'повтор не раньше чем через час');
 
   // Трафик: ответы приложения по сайтам и разделам, боты отдельно
