@@ -84,7 +84,8 @@
 .c3-endbox{gap:8px}
 .c3-endbox h2{font-size:18px;line-height:1.15}
 .c3-endbox p{display:none}
-.c3-cta{min-height:48px;padding:6px 12px;font-size:15px}
+.c3-cta{width:100%;min-height:48px;padding:6px 10px;font-size:15px}
+.c3-cta .c3-cx{display:none}
 .c3-again{padding:4px 0;font-size:14px}
 .c3-auto{padding-left:0;font-size:12.5px}
 .c3-say{left:0;top:auto;bottom:calc(100% - 10px);transform:none;white-space:normal;width:96px;text-align:center;font-size:11px;padding:5px 6px}
@@ -143,3 +144,10 @@
 .c3-m span{font-size:11px}
 .c3-m .c3-a p{font-size:11px;line-height:1.22}
 .c3-m .c3-a b{font-size:11.5px}}
+@media(max-width:380px){.c3-end{gap:6px;padding:10px}
+.c3-bot{width:84px}
+.c3-say{width:84px;font-size:10.5px;padding:4px 5px}
+.c3-cta{white-space:nowrap;font-size:14px}
+.c3-endbox h2{font-size:16.5px}
+.c3-again{font-size:13.5px;white-space:nowrap}
+.c3-auto{font-size:12px;white-space:nowrap}}
