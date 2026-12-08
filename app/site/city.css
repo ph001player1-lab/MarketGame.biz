@@ -29,6 +29,9 @@
 .c3-stage.done .c3-clock{opacity:0;transition:opacity .4s}
 @media(max-width:899px),(max-height:520px){.c3-stage.done .c3-bar{opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}}
 .c3-clock svg{width:20px;height:20px;flex:none;transform-origin:50% 60%}
+.c3-clock span{display:flex}
+.c3-clock b{display:inline-block;width:.67em;text-align:center;font-weight:inherit}
+.c3-clock i{font-style:normal;padding:0 1px}
 .c3-clock.ring svg{animation:c3-ring .14s linear infinite;color:var(--c3-coral)}
 @keyframes c3-ring{0%{transform:rotate(-14deg)}50%{transform:rotate(14deg)}100%{transform:rotate(-14deg)}}
 .c3-bar{position:absolute;right:14px;bottom:14px;z-index:6;display:flex;align-items:center;gap:8px}

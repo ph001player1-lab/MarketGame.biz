@@ -1329,7 +1329,8 @@ function update(t, dt, G0) {
   // day and night: two loops make one day, from 7:00 to 7:00
   const hour = storyHour(t) % 24;
   sky(hour);
-  $('#c3-clock').textContent = `${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.floor(hour % 1 * 60)).padStart(2, '0')}`;
+  { const s = String(Math.floor(hour)).padStart(2, '0') + String(Math.floor(hour % 1 * 60)).padStart(2, '0'); const ck = $('#c3-clock').children;   // four fixed digit cells around the colon
+    [0, 1, 3, 4].forEach((c, i) => { if (ck[c].textContent !== s[i]) ck[c].textContent = s[i]; }); }
   { const ring = t > ARR[0] - 11 && t < ARR[0] - 8.2; const ck = $('.c3-clock'); if (ck.classList.contains('ring') !== ring) ck.classList.toggle('ring', ring); }   // the alarm rings at 7:00, when the engineer sets off
   NIGHT_MATS.forEach(m => m.emissiveIntensity = NIGHT * .95);
   GLOWS.forEach(({s, size, day, night, grow}) => { s.material.opacity = day + (night - day) * NIGHT; const k = 1 + (grow - 1) * NIGHT; s.scale.set(size * k, size * k, 1); });
