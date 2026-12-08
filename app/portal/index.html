@@ -124,7 +124,7 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
     <div class="logo">Market <b>Game</b> · портал</div>
     <h1>Вход по коду из Telegram</h1>
     <p id="loginText">Нажмите кнопку — бот пришлёт код в ваш Telegram.</p>
-    <div class="hint" id="notLinked" hidden>Бот ещё не знает владельца. Откройте бота в Telegram и отправьте ему <code>/start</code> и код привязки из файла <code>app/.env</code> на сервере (строка <code>OWNER_LINK_CODE</code>). Потом обновите эту страницу.</div>
+    <div class="hint" id="notLinked" hidden>Бот ещё не привязан к вам. Откройте <a href="/setup">страницу настройки</a> по ссылке, которую напечатала установка, нажмите «Открыть бота в Telegram», а в боте — Start. Потом обновите эту страницу.<br><br>Код установки на сервере: <code>sudo grep SETUP_CODE /opt/marketgame/.env</code></div>
     <div class="login__row" id="step1">
       <button class="btn" id="getCode" type="button">Получить код</button>
     </div>
