@@ -1464,7 +1464,7 @@ function revealPanel(animated) {
 function resetEnd() {
   crash(false); ended = false; HIDE_A0 = false; idleT = 0; stage.classList.remove('done'); Object.keys(DP).forEach(key => delete DP[key]); walkPh = 0;
   const e = $('#c3-end'); e.hidden = true; e.classList.remove('reveal'); e.style.clipPath = '';
-  $('#c3-auto').hidden = true; $('#c3-endbox').classList.remove('on'); const f = $('#c3-fly'); f.hidden = true; f.classList.remove('landed');
+  $('#c3-autoN').textContent = '20'; $('#c3-endbox').classList.remove('on'); const f = $('#c3-fly'); f.hidden = true; f.classList.remove('landed');
 }
 function showEnd(on) { if (on) { stage.classList.add('done'); revealPanel(false); $('#c3-endbox').classList.add('on'); ended = true; $('#c3-fly').hidden = false; finPlace(99); $('#c3-fly').classList.add('landed'); } else resetEnd(); }
 $('#c3-again').addEventListener('click', () => { clockT = 0; resetEnd(); sendEvent('replay'); });
@@ -1552,12 +1552,13 @@ function frame(now) {
   if (reduce) { if (!ended) { clockT = HOLD; update(HOLD, dt, HOLD); R.render(scene, cam); showEnd(true); } dance(0, dt, 'dance', 0); return; }
   if (!crashed) { clockT += dt; if (clockT >= T_IMP) { update(clockT, dt, clockT); R.render(scene, cam); crash(true); sendEvent('city_end', true); } }
   else { endT += dt; clockT = Math.min(HOLD, clockT + dt);
-    // nobody pressed anything for 15 seconds on the end panel: play the story again (paused while the pointer rests on the text and buttons)
-    if (endT > 11.5) {
+    // nobody pressed anything for 20 seconds on the end panel: play the story again (paused while the pointer rests on the text and buttons).
+    // The countdown is part of the panel from the start, so nothing moves when it begins.
+    if (endT > 1.2) {
       if (!overBox) idleT += dt;
-      if (idleT >= 15) { clockT = 0; resetEnd(); return; }
-      const left = String(Math.max(1, Math.ceil(15 - idleT))), au = $('#c3-auto'), an = $('#c3-autoN');   // the countdown to the replay
-      if (au.hidden) au.hidden = false; if (an.textContent !== left) an.textContent = left;
+      if (idleT >= 20) { clockT = 0; resetEnd(); return; }
+      const left = String(Math.max(1, Math.ceil(20 - idleT))), an = $('#c3-autoN');   // the countdown to the replay
+      if (an.textContent !== left) an.textContent = left;
     } }
   if (!crashed) { update(clockT, dt, clockT); R.render(scene, cam); }
   if (crashed) endSeq(dt, now);
