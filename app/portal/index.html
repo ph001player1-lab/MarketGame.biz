@@ -184,10 +184,19 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
 .pitem input{width:20px;height:20px;flex:none}
 .pitem span{flex:1}
 .inline{display:flex;gap:8px}
-.morelist{display:grid;gap:8px}
-.morelist button{display:flex;align-items:center;gap:14px;min-height:56px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;font-weight:800;font-size:16px;cursor:pointer;text-align:left}
-.morelist svg{width:24px;height:24px;color:var(--mute)}
-.morelist button[aria-current=page]{border-color:var(--ink)}
+.morepop{position:fixed;right:max(8px,env(safe-area-inset-right,0px));bottom:calc(var(--navh,68px) + 8px);z-index:16;display:grid;gap:2px;padding:6px;min-width:92px;
+  background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 32px rgb(0 0 0/.18);transform-origin:bottom right;animation:popup .16s ease-out}
+.morepop::after{content:'';position:absolute;right:17px;bottom:-7px;width:12px;height:12px;background:var(--card);border-right:1px solid var(--line);border-bottom:1px solid var(--line);transform:rotate(45deg)}
+.morepop button{position:relative;border:0;background:none;color:var(--mute);font:inherit;display:grid;justify-items:center;align-content:center;gap:3px;min-height:58px;padding:6px 10px;border-radius:12px;cursor:pointer}
+.morepop button:hover,.morepop button:focus-visible{background:var(--soft)}
+.morepop svg{width:25px;height:25px}
+.morepop span{font-size:10.5px;font-weight:700;line-height:1.1;white-space:nowrap}
+.morepop button[aria-current=page]{color:var(--red)}
+.morepop button[aria-current=page] span{font-weight:800}
+#moreBtn[aria-expanded=true]{color:var(--ink)}
+@keyframes popup{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.morepop{animation:none}}
+@media(min-width:760px){.morepop{display:none!important}}
 /* нижнее меню на телефоне: вкладки иконками, как в приложении */
 .bnav{display:none}
 #app[hidden]~.bnav{display:none!important}
@@ -573,6 +582,7 @@ label.grule{display:flex;gap:9px;align-items:center;flex-wrap:wrap;font-weight:6
     <button type="button" data-tab="production"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V11l5 3v-3l5 3v-3l5 3V4h3v17z"/><path d="M7 17h2M12 17h2"/></svg><span>Производство</span><b id="hotCountB" hidden></b></button>
     <button type="button" id="moreBtn"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Ещё</span></button>
   </nav>
+<div class="morepop" id="morePop" role="menu" aria-label="Ещё" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="/en.js"></script>
@@ -741,12 +751,39 @@ function openTab(name) {
 }
 for (const b of document.querySelectorAll('.tab, .bnav [data-tab]')) b.onclick = () => { history.replaceState(null, '', '#' + b.dataset.tab); openTab(b.dataset.tab); scrollTo(0, 0); };
 // «Ещё»: прайс, финансы, сервер, система — списком поверх экрана
-$('#moreBtn').onclick = () => {
+// «Ещё»: колонка вверх над кнопкой — прайс, финансы, сервер, система (иконка и подпись, как в нижнем меню).
+// Закрывается повторным нажатием, нажатием мимо (первое нажатие мимо только закрывает) и кнопкой «Назад» на телефоне.
+const morePop = $('#morePop'), moreBtn = $('#moreBtn');
+morePop.innerHTML = MORE.map(([k, label]) => `<button type="button" role="menuitem" data-more="${k}">${MORE_ICON[k]}<span>${label}</span></button>`).join('');
+moreBtn.setAttribute('aria-haspopup', 'menu');
+moreBtn.setAttribute('aria-expanded', 'false');
+let moreGo = null;
+function openMore() {
   const cur = TABS.find((t) => !$('#' + t).hidden);
-  openSheet(`<div class="sheet__top"><h2 id="sheetTitle">Ещё</h2><button class="btn btn--ghost btn--sm" type="button" data-close>Закрыть</button></div>
-    <div class="morelist">${MORE.map(([k, label]) => `<button type="button" data-more="${k}"${k === cur ? ' aria-current="page"' : ''}>${MORE_ICON[k]}${label}</button>`).join('')}</div>`);
-  $('#sheetIn').onclick = (e) => { const b = e.target.closest('[data-more]'); if (!b) return; closeSheet(); history.replaceState(null, '', '#' + b.dataset.more); openTab(b.dataset.more); scrollTo(0, 0); };
-};
+  for (const b of morePop.querySelectorAll('[data-more]')) { if (b.dataset.more === cur) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  morePop.hidden = false;
+  moreBtn.setAttribute('aria-expanded', 'true');
+  history.pushState({ more: 1 }, '');
+}
+function hideMore() {
+  morePop.hidden = true;
+  moreBtn.setAttribute('aria-expanded', 'false');
+  if (moreGo) { const go = moreGo; moreGo = null; history.replaceState(null, '', '#' + go); openTab(go); scrollTo(0, 0); }
+}
+function closeMore(go = null) {
+  if (morePop.hidden) return;
+  moreGo = go;
+  if (history.state && history.state.more) history.back(); else hideMore();
+}
+window.addEventListener('popstate', () => { if (!morePop.hidden) hideMore(); });
+moreBtn.onclick = (e) => { e.stopPropagation(); if (morePop.hidden) openMore(); else closeMore(); };
+morePop.onclick = (e) => { const b = e.target.closest('[data-more]'); if (b) closeMore(b.dataset.more); };
+document.addEventListener('click', (e) => {
+  if (morePop.hidden || e.target.closest('#morePop, #moreBtn')) return;
+  e.preventDefault(); e.stopPropagation();
+  closeMore();
+}, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMore(); });
 
 /* ---------- заявки ---------- */
 const statusLabel = (k) => (ME.statuses.find((s) => s[0] === k) || [k, k])[1];
