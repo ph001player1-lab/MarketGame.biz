@@ -7,7 +7,9 @@
 //   human      — разговор ведёт владелец;
 //   live       — посетитель писал меньше 10 минут назад;
 //   abandoned  — поговорили (3+ сообщения), но ушли без заявки;
-//   none       — пара сообщений и тишина.
+//   none       — пара сообщений и тишина;
+//   suspect    — охранник заподозрил бота: разговор на паузе или отмечен;
+//   blocked    — заблокирован (браузер и адрес).
 
 import Anthropic from '@anthropic-ai/sdk';
 import { now, parseJson, getSetting, setSetting } from './db.js';
@@ -16,6 +18,8 @@ import { escapeHtml } from './telegram.js';
 import { localNow, addDays } from './expenses.js';
 
 export const STATUS = {
+  suspect: 'Подозрение на бота',
+  blocked: 'Заблокирован',
   live: 'Идёт сейчас',
   human: 'Ведёте вы',
   lead: 'Заявка',
@@ -56,6 +60,9 @@ export function createDialogs({ db, bot, timeZone, staffUrl, apiKey, client: inj
   }
 
   function statusOf(r, t = Date.now()) {
+    const g = parseJson(r.guard, null);
+    if (g?.state === 'blocked') return 'blocked';
+    if (g?.state === 'paused' || g?.state === 'flagged') return 'suspect';
     if (r.lead_id) return 'lead';
     if ((r.human_until || 0) > t) return 'human';
     if (t - Date.parse(r.updated_at) < IDLE) return 'live';
@@ -80,7 +87,8 @@ export function createDialogs({ db, bot, timeZone, staffUrl, apiKey, client: inj
       ai: Boolean(r.summary),
       style: r.style || null,
       lang: /^\/en(\/|$)/.test(r.page || '') ? 'en' : 'ru',
-      hasMap: Boolean(map.processes && Object.keys(map.processes).length)
+      hasMap: Boolean(map.processes && Object.keys(map.processes).length),
+      guard: parseJson(r.guard, null)
     };
   }
 
@@ -114,7 +122,8 @@ export function createDialogs({ db, bot, timeZone, staffUrl, apiKey, client: inj
   function one(id) {
     const r = db.prepare('select * from chats where id = ?').get(id);
     if (!r) return null;
-    return { ...brief(r), transcript: parseJson(r.transcript, []), map: parseJson(r.map, {}), human_until: r.human_until || 0 };
+    return { ...brief(r), transcript: parseJson(r.transcript, []), map: parseJson(r.map, {}), human_until: r.human_until || 0,
+      visitor: r.vid ? '…' + r.vid.slice(-6) : null, ip: r.ip || null };
   }
 
   /** Владелец пишет посетителю сам. Бот молчит 2 часа, каждое сообщение продлевает паузу. */

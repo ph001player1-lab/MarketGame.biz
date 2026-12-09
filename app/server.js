@@ -23,6 +23,7 @@ import { MODELS } from './lib/models.js';
 import { PRICING, CURRENCIES, clientCurrency, clientPrice } from './lib/catalog.js';
 import { createSetup } from './lib/setup.js';
 import { createDialogs } from './lib/dialogs.js';
+import { createGuard } from './lib/guard.js';
 import { createMetrics } from './lib/metrics.js';
 
 const SITE_DIR = path.join(ROOT, 'site');
@@ -52,9 +53,12 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
   const expenses = createExpenses({ db, bot, timeZone: cfg.timeZone, staffUrl: cfg.staffUrl, log });
   const usage = createUsage({ db, timeZone: cfg.timeZone });
   const botcfg = createBotConfig({ db, defaultModel: cfg.model });
+  // охранник от ботов: пауза, срочное сообщение владельцу, кнопки «продолжить» и «заблокировать» в Telegram
+  const guard = createGuard({ db, bot, staffUrl: cfg.staffUrl, log });
+  bot.setCallback?.(guard.onCallback);
   const consultant = createConsultant({
     db, leads, apiKey: process.env.ANTHROPIC_API_KEY, botcfg, usage, dailyChats: cfg.dailyChats, log, client: consultantClient,
-    bot, staffUrl: cfg.staffUrl
+    bot, staffUrl: cfg.staffUrl, guard
   });
   const dialogs = createDialogs({
     db, bot, timeZone: cfg.timeZone, staffUrl: cfg.staffUrl, apiKey: process.env.ANTHROPIC_API_KEY, client: summaryClient, usage, log
@@ -124,7 +128,7 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
       const out = await consultant.reply({
         chatId: typeof body.chatId === 'string' ? body.chatId.slice(0, 40) : null,
         text: body.text, ip, page: body.page, utm: body.utm, context: body.context, style: typeof body.style === 'string' ? body.style : null,
-        lang: body.lang === 'en' ? 'en' : 'ru'
+        lang: body.lang === 'en' ? 'en' : 'ru', vid: body.vid
       });
       return send(res, 200, out);
     }
@@ -138,6 +142,8 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
       const body = await readJson(req);
       // Ловушки для ботов: скрытое поле и слишком быстрая отправка
       if (body.website || (Number(body.elapsed) > 0 && Number(body.elapsed) < 2000)) return send(res, 200, { ok: true });
+      // заблокированный охранником браузер или адрес: делаем вид, что приняли
+      if (guard.blockOf({ vid: guard.cleanVid(body.vid), ip })) return send(res, 200, { ok: true });
       if (!leadLimit(ip)) throw new HttpError(429, 'slow_down', 'Слишком много заявок. Попробуйте позже');
       const keys = (Array.isArray(body.processes) ? body.processes : []).filter((k) => PROCESSES[k]);
       const lang = body.lang === 'en' ? 'en' : 'ru';
@@ -224,6 +230,14 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
     if (p === '/dialogs' && req.method === 'GET') {
       return send(res, 200, dialogs.list({ days: url.searchParams.get('days') }));
     }
+    m = p.match(/^\/dialogs\/([\w-]{8,40})\/guard$/);
+    if (m && req.method === 'POST') {
+      const body = await readJson(req, 1024);
+      if (body.action === 'trust') guard.trust(m[1]);
+      else if (body.action === 'block') guard.block(m[1], body.days);
+      else throw new HttpError(400, 'bad_action');
+      return send(res, 200, { dialog: dialogs.one(m[1]) });
+    }
     m = p.match(/^\/dialogs\/([\w-]{8,40})(?:\/(say|release))?$/);
     if (m && req.method === 'GET' && !m[2]) {
       const d = dialogs.one(m[1]);
@@ -263,8 +277,17 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
     }
     // ---------- настройка ботов ----------
     const botView = () => ({ knowledge: botcfg.knowledge(), history: botcfg.history().map((h, i) => ({ i, at: h.at, changed: h.changed })),
-      system: botcfg.system(), styles: STYLES, model: botcfg.model(), modelName: MODELS[botcfg.model()]?.name, showPrices: PRICING.show });
+      system: botcfg.system(), styles: STYLES, model: botcfg.model(), modelName: MODELS[botcfg.model()]?.name, showPrices: PRICING.show, guard: guard.view() });
     if (p === '/bot' && req.method === 'GET') return send(res, 200, botView());
+    if (p === '/bot/guard' && req.method === 'POST') {
+      guard.setSettings(await readJson(req, 4096));
+      return send(res, 200, botView());
+    }
+    if (p === '/bot/unblock' && req.method === 'POST') {
+      const body = await readJson(req, 1024);
+      guard.unblock(String(body.chat || '').slice(0, 40));
+      return send(res, 200, botView());
+    }
     if (p === '/bot/knowledge' && req.method === 'POST') {
       const body = await readJson(req, 64_000);
       try { botcfg.setKnowledge(body.sections || {}); } catch (err) { throw new HttpError(400, 'bad_request', err.message); }
@@ -332,7 +355,7 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
     }
   }
 
-  return { handle, auth, leads, expenses, consultant, dialogs, botcfg, usage, metrics };
+  return { handle, auth, leads, expenses, consultant, dialogs, botcfg, usage, metrics, guard };
 }
 
 async function main() {
@@ -364,6 +387,9 @@ async function main() {
   app.expenses.start();
   app.dialogs.start();
   app.metrics.start();
+  // охранник: сводка по придержанным сообщениям раз в 10 минут
+  const guardTimer = setInterval(() => app.guard.tick().catch((err) => log.warn('[guard] сводка:', err.message)), 10 * 60 * 1000);
+  guardTimer.unref();
   // Курс ЦБ для цен в рублях: при запуске и каждые 6 часов (ЦБ обновляет его раз в день)
   const fetchJson = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout(10_000) }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
   const rates = () => app.botcfg.refreshRates(fetchJson).catch((err) => log.warn('[fx] курс ЦБ не получен:', err.message));

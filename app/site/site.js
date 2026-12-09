@@ -52,7 +52,7 @@ try{vid=localStorage.getItem('mg_vid')||'';if(!vid){vid=Math.random().toString(3
 const track=(kind)=>{fetch('/api/event',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind,vid})}).catch(()=>{});};
 track('visit');
 /* Ответы владельца, если он взял разговор на себя */
-let ownerAfter=0,ownerNoted=false;
+let ownerAfter=0,ownerNoted=false,heldNoted=false;
 async function pollOwner(){
   if(!chatId||bot.hidden)return;
   try{
@@ -99,11 +99,16 @@ async function aiSend(text){
   const tp=typing();
   try{
     const res=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({chatId,text,page:location.pathname,utm,context:ctx,style:STYLE,lang:EN?'en':'ru'})});
+      body:JSON.stringify({chatId,text,page:location.pathname,utm,context:ctx,style:STYLE,lang:EN?'en':'ru',vid})});
     const data=await res.json().catch(()=>({}));
     tp.remove();
     if(res.status===429&&data.error==='chat_too_long'){addMsg('bot',esc(t(data.message,'This conversation got long — leave your contact and the team will continue in person.')));mode='script';contactForm();return;}
     if(!res.ok)throw new Error(data.error||String(res.status));
+    if(data.held){/* охранник: разговор на паузе или заблокирован — одна нейтральная фраза */
+      if(data.chatId)chatId=data.chatId;
+      if(!heldNoted){heldNoted=true;addMsg('bot',esc(data.notice||''));}
+      return;
+    }
     chatId=data.chatId;
     if(data.human){
       if(!ownerNoted){ownerNoted=true;addMsg('bot',t('Сообщение у менеджера Market Game — он ответит здесь же.','Your message is with a Market Game manager — they will reply right here.'));}
@@ -210,7 +215,7 @@ function confirmOrder(shown,trap){
       const comment=[EN&&'С английской версии сайта.','Хочет консультацию по проекту: созвон с менеджером.',B.note,B.industry&&('Бизнес: '+B.industry),B.pains.length&&('Красные зоны: '+B.pains.join(', '))].filter(Boolean).join(' ');
       let res=null,data={};
       try{res=await fetch('/api/lead',{method:'POST',headers:{'content-type':'application/json'},
-        body:JSON.stringify({name:B.name,via:B.via,contact:B.contact,size:B.size,processes:procs,comment,chatId,elapsed:Date.now()-shown,website:trap,lang:EN?'en':'ru'})});data=await res.json().catch(()=>({}));}catch{}
+        body:JSON.stringify({name:B.name,via:B.via,contact:B.contact,size:B.size,processes:procs,comment,chatId,elapsed:Date.now()-shown,website:trap,lang:EN?'en':'ru',vid})});data=await res.json().catch(()=>({}));}catch{}
       if(!res||!res.ok){ok.disabled=false;ok.textContent=t('Да, отправить','Yes, send it');addMsg('bot',esc(data.message||t('Не получилось отправить. Попробуйте ещё раз через минуту.','Couldn’t send it. Please try again in a minute.')));return;}
       row.remove();me(t('Да, отправить','Yes, send it'));leadSent=true;const qb=$('#bot [data-order]');if(qb){qb.disabled=true;qb.lastChild.textContent=t('Заявка у менеджера ✓','Request sent ✓');}
       bsay(t(`Спасибо, ${esc(B.name)}! Заявка у менеджера Market Game: он ${B.via==='Телефон'?'позвонит вам':'напишет вам в '+esc(B.via)} в рабочее время и договорится о созвоне.`,`Thank you, ${esc(B.name)}! Your request is with a Market Game manager: they will ${B.via==='Телефон'?'call you':'message you on '+esc(B.via)} during working hours to arrange a call.`)).then(()=>{bstep='done';setChips([]);});

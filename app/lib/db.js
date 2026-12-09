@@ -98,6 +98,20 @@ create table if not exists traffic_days (
   bot_reqs integer not null default 0, bot_out integer not null default 0,
   primary key (day, host, cat)
 );
+-- охранник от ботов: сообщения за последние 2 часа, блокировки, посетители, которых владелец признал людьми
+create table if not exists guard_hits (at integer not null, vid text, ip text);
+create index if not exists guard_hits_at on guard_hits (at);
+create table if not exists guard_blocks (
+  id integer primary key autoincrement,
+  kind text not null,         -- vid: браузер, ip: адрес
+  value text not null,
+  until integer,              -- мс; null — навсегда (только браузер)
+  created_at text not null,
+  chat_id text,
+  reason text
+);
+create index if not exists guard_blocks_kv on guard_blocks (kind, value);
+create table if not exists guard_trust (vid text primary key, created_at text not null);
 create table if not exists reminders_sent (
   expense_id integer not null,
   due_date text not null,
@@ -117,7 +131,7 @@ export function openDb(dataDir) {
   const cols = [['leads', 'quote', 'text'], ['leads', 'lost_reason', 'text'],
     ['chats', 'summary_title', 'text'], ['chats', 'summary', 'text'], ['chats', 'outcome', 'text'],
     ['chats', 'summary_turns', 'integer'], ['chats', 'human_until', 'integer'], ['chats', 'notified_at', 'integer'],
-    ['chats', 'style', 'text']];
+    ['chats', 'style', 'text'], ['chats', 'vid', 'text'], ['chats', 'guard', 'text'], ['chats', 'offtopic', 'integer']];
   for (const [table, col, type] of cols) {
     if (!has(table, col)) db.exec(`alter table ${table} add column ${col} ${type}`);
   }

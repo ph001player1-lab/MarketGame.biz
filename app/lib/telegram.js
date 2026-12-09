@@ -31,12 +31,16 @@ export function createBot({ token, ownerCode, db, log = console }) {
 
   const ownerChat = () => getSetting(db, 'owner_chat_id');
 
-  /** Сообщение владельцу. Возвращает true, если ушло. Никогда не бросает. */
-  async function notify(html) {
+  // Кнопки под сообщениями владельцу: нажатие отдаём этому обработчику, он возвращает текст ответа
+  let onCallback = null;
+
+  /** Сообщение владельцу; buttons — ряды кнопок [{ text, data }]. Возвращает true, если ушло. Никогда не бросает. */
+  async function notify(html, { buttons } = {}) {
     const chat = ownerChat();
     if (!enabled || !chat) return false;
     try {
-      await api('sendMessage', { chat_id: chat, text: html, parse_mode: 'HTML', disable_web_page_preview: true });
+      const markup = buttons?.length ? { reply_markup: { inline_keyboard: buttons.map((r) => r.map((b) => ({ text: b.text, callback_data: b.data }))) } } : {};
+      await api('sendMessage', { chat_id: chat, text: html, parse_mode: 'HTML', disable_web_page_preview: true, ...markup });
       return true;
     } catch (err) {
       log.error('[bot] не отправлено:', err.message);
@@ -44,7 +48,19 @@ export function createBot({ token, ownerCode, db, log = console }) {
     }
   }
 
+  /** Нажатие кнопки: принимаем только от владельца, кнопки убираем, ответ пишем под сообщением. */
+  async function handleCallback(cq) {
+    const chatId = cq.message?.chat?.id;
+    const own = chatId != null && String(chatId) === String(ownerChat());
+    const text = own && onCallback ? await onCallback(cq.data) : null;
+    await api('answerCallbackQuery', { callback_query_id: cq.id, text: text ? 'Готово' : 'Недоступно' }).catch(() => {});
+    if (!text) return;
+    await api('editMessageReplyMarkup', { chat_id: chatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
+    await api('sendMessage', { chat_id: chatId, text, reply_to_message_id: cq.message.message_id }).catch((err) => log.error('[bot] ответ на кнопку не ушёл:', err.message));
+  }
+
   async function handle(update) {
+    if (update.callback_query) return handleCallback(update.callback_query);
     const msg = update.message;
     if (!msg || !msg.text || !msg.chat) return;
     const [cmd, arg] = msg.text.trim().split(/\s+/, 2);
@@ -75,13 +91,14 @@ export function createBot({ token, ownerCode, db, log = console }) {
     await dropWebhook();
     while (!stopped) {
       try {
-        const updates = await api('getUpdates', { offset, timeout: 25, allowed_updates: ['message'] });
+        const updates = await api('getUpdates', { offset, timeout: 25, allowed_updates: ['message', 'callback_query'] });
         lastOk = Date.now();
         lastError = null;
         for (const u of updates) {
           offset = u.update_id + 1;
           const t = u.message?.text || '';
-          log.info('[bot] сообщение из чата', u.message?.chat?.id, t.split(/\s+/)[0] || '(не текст)');
+          if (u.callback_query) log.info('[bot] кнопка из чата', u.callback_query.message?.chat?.id);
+          else log.info('[bot] сообщение из чата', u.message?.chat?.id, t.split(/\s+/)[0] || '(не текст)');
           await handle(u).catch((err) => log.error('[bot] ошибка ответа:', err.message));
         }
         pause = 1000;
@@ -101,6 +118,7 @@ export function createBot({ token, ownerCode, db, log = console }) {
     linked: () => Boolean(ownerChat()),
     health: () => ({ polling: Boolean(lastOk) && Date.now() - lastOk < 90_000, error: lastError }),
     notify,
+    setCallback(fn) { onCallback = fn; },
     start() {
       if (!enabled) { log.warn('[bot] TELEGRAM_BOT_TOKEN не задан — бот выключен'); return; }
       loop();

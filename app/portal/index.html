@@ -136,6 +136,19 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
 .drow .who{flex:1 1 260px;min-width:0;display:grid;gap:2px}
 .drow .who span{color:var(--mute);font-size:14px;line-height:1.4}
 .ds{flex:none;font-size:12.5px;font-weight:800;border-radius:8px;padding:3px 9px}
+.ds--suspect{background:#FFD5CC;color:#8E1A0B}.ds--blocked{background:#3A2320;color:#FFC2B5}
+.fchips [data-hot]{border-color:var(--red);color:var(--red)}
+/* охранник: блок в разговоре и настройки */
+.gbox{border:1.5px solid var(--red);background:color-mix(in oklab,var(--red) 8%,transparent);border-radius:12px;padding:10px 12px;display:grid;gap:7px;font-size:14px}
+.gbox ul{margin:0;padding-left:18px}.gbox small{color:var(--mute)}
+.gbox .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gbox--ok{border-color:var(--line);background:var(--soft)}
+.dhead{display:grid;gap:10px}
+.grules{display:grid;gap:8px;margin:8px 0}
+label.grule{display:flex;gap:9px;align-items:center;flex-wrap:wrap;font-weight:600;color:var(--ink);font-size:14.5px}
+.grule input[type=checkbox]{width:18px;height:18px;flex:none}.grule input[type=number]{width:78px;padding:5px 8px}
+.gact{display:grid;gap:6px;border:0;padding:0;margin:4px 0 8px}.gact label{display:flex;gap:8px;align-items:center;color:var(--ink);font-weight:600}.gact input{width:auto}
+.gblk{display:grid;gap:6px}.gblk div{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px}
 .ds--live{background:#FBE3DE;color:#8E2414}.ds--human{background:#DCE8F7;color:#123E70}.ds--lead{background:#DDF1E5;color:#145C36}.ds--abandoned{background:#FFF0D6;color:#6B4200}.ds--none{background:var(--soft);color:var(--mute)}
 .dpanel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px}
 .dpanel .msgs{max-height:52vh;overflow:auto;padding-right:4px}
@@ -573,7 +586,7 @@ function renderLead(l) {
 
 /* ---------- диалоги ---------- */
 const DLG = { days: 1, filter: 'all', sel: null, data: null };
-const FILTERS = [['all', 'Все'], ['live', 'Идут сейчас'], ['lead', 'Заявка'], ['none', 'Без заявки'], ['abandoned', 'Брошены']];
+const FILTERS = [['all', 'Все'], ['live', 'Идут сейчас'], ['lead', 'Заявка'], ['none', 'Без заявки'], ['abandoned', 'Брошены'], ['suspect', 'Подозрение на бота'], ['blocked', 'Заблокированы']];
 const pct = (a, b) => (b ? Math.round(a / b * 100) + '%' : '—');
 async function loadDialogs() {
   DLG.data = await api('/dialogs?days=' + DLG.days);
@@ -598,7 +611,9 @@ function renderDialogs() {
     ['Схема собрана', f.mapped, pct(f.mapped, f.started) + ' от разговоров'],
     ['Оставили контакт', f.leads, pct(f.leads, f.started) + ' от разговоров']
   ].map(([k, v, r]) => `<div><small>${k}</small><b>${v}</b>${r ? `<i>${r}</i>` : ''}</div>`).join('');
-  $('#dchips').innerHTML = FILTERS.map(([k, label]) => `<button type="button" data-filter="${k}" aria-pressed="${DLG.filter === k}">${label} · ${counts[k] || 0}</button>`).join('');
+  // «Заблокированы» видно, только когда они есть; «Подозрение на бота» краснеет, если там кто-то есть
+  $('#dchips').innerHTML = FILTERS.filter(([k]) => k !== 'blocked' || counts.blocked || DLG.filter === k)
+    .map(([k, label]) => `<button type="button" data-filter="${k}" aria-pressed="${DLG.filter === k}"${k === 'suspect' && counts.suspect ? ' data-hot' : ''}>${label} · ${counts[k] || 0}</button>`).join('');
   const list = dialogs.filter((d) => DLG.filter === 'all' || d.status === DLG.filter);
   $('#dlist').innerHTML = list.length ? list.map((d) => `<button type="button" class="drow" data-dialog="${esc(d.id)}" aria-current="${d.id === DLG.sel}">
       <span class="ds ds--${d.status}">${d.status === 'live' ? '<span class="dot"></span>' : ''}${d.lead_id ? 'Заявка № ' + d.lead_id : esc(statuses[d.status])}</span>
@@ -617,17 +632,17 @@ async function loadDialog(id, quiet) {
 function renderDialog(d) {
   const side = $('#dside');
   // опрос раз в 5 секунд не перерисовывает то же самое и не сбивает прокрутку, если вы читаете выше
-  const key = [d.id, d.updated_at, d.transcript.length, d.status, d.summary].join('|');
+  const key = [d.id, d.updated_at, d.transcript.length, d.status, d.summary, d.guard?.state, d.guard?.days].join('|');
   if (DLG.key === key && side.querySelector('.dpanel')) return;
   DLG.key = key;
   const prev = side.querySelector('.msgs');
   const keep = prev && side.dataset.id === d.id && prev.scrollHeight - prev.scrollTop - prev.clientHeight > 40 ? prev.scrollTop : null;
   side.dataset.id = d.id;
   side.innerHTML = `<div class="dpanel">
-    <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+    <div class="dhead"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
       <div><b style="font-size:17px">${esc(d.title)}</b><br><small style="color:var(--mute)">${fmtTime(d.created_at)} · ${d.turns} сообщ.${d.style ? ' · стиль ответа: ' + esc(STYLE_LABEL[d.style] || d.style) : ''}</small></div>
       <span class="ds ds--${d.status}">${esc(DLG.data?.statuses?.[d.status] || d.status)}</span>
-    </div>
+    </div>${guardBox(d)}</div>
     <div class="dtop2">${d.ai ? `<div class="hint">${esc(d.summary)}${d.outcome ? `<br><b>${d.lead_id ? 'Итог' : 'Причина'}:</b> ${esc(d.outcome)}` : ''}</div>` : '<div></div>'}
     ${d.map && d.map.processes && Object.keys(d.map.processes).length ? mapBlocks(d.map) : ''}</div>
     ${transcript(d.transcript)}
@@ -635,6 +650,32 @@ function renderDialog(d) {
   </div>`;
   const msgs = side.querySelector('.msgs'); if (msgs) msgs.scrollTop = keep ?? msgs.scrollHeight;
   side.querySelector('[data-open-lead]')?.addEventListener('click', (e) => { openTab('leads'); openLead(Number(e.target.dataset.openLead)); });
+  for (const b of side.querySelectorAll('[data-guard]')) b.onclick = async () => {
+    const days = Number(b.dataset.bdays || 1);
+    if (b.dataset.guard === 'block' && days === 0 && !confirm('Заблокировать этот браузер навсегда? Адрес — на неделю.')) return;
+    try {
+      const r = await api(`/dialogs/${d.id}/guard`, { action: b.dataset.guard, days });
+      DLG.key = ''; renderDialog(r.dialog); loadDialogs().catch(() => {});
+      toast(b.dataset.guard === 'trust' ? 'Консультант снова отвечает' : 'Заблокирован');
+    } catch (err) { toast(err.message); }
+  };
+}
+// Охранник в разговоре: почему заподозрил и что с этим делать
+function guardBox(d) {
+  const g = d.guard;
+  if (!g) return '';
+  if (g.state === 'cleared') return '<div class="gbox gbox--ok">🛡 Охранник: вы отметили, что это человек. Консультант отвечает как обычно.</div>';
+  const title = g.state === 'blocked' ? 'Заблокирован' + (g.days === 0 ? ' навсегда (адрес — на неделю)' : g.days === 7 ? ' на неделю' : ' на сутки')
+    : g.state === 'paused' ? 'Подозрение на бота — разговор на паузе' : 'Подозрение на бота — консультант пока отвечает';
+  const act = g.state === 'blocked' ? '<button class="btn btn--sm" type="button" data-guard="trust">Разблокировать — это человек</button>'
+    : `<button class="btn btn--sm" type="button" data-guard="trust">Это человек — продолжить</button>
+      <button class="btn btn--ghost btn--sm" type="button" data-guard="block" data-bdays="1">Заблокировать на сутки</button>
+      <button class="btn btn--ghost btn--sm" type="button" data-guard="block" data-bdays="7">на неделю</button>
+      <button class="btn btn--ghost btn--sm" type="button" data-guard="block" data-bdays="0">навсегда</button>`;
+  return `<div class="gbox"><b>🛡 ${title}</b><small>${g.at ? fmtTime(g.at) + ' · ' : ''}браузер ${esc(d.visitor || 'неизвестен')} · адрес ${esc(d.ip || '—')}</small>
+    ${g.reasons?.length ? `<ul>${g.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+    <div class="row">${act}</div>
+    <small>Блокировка — по браузеру и адресу. Адрес блокируется не дольше недели: через него может выходить целый офис.</small></div>`;
 }
 $('#dchips').onclick = (e) => { const b = e.target.closest('[data-filter]'); if (!b) return; DLG.filter = b.dataset.filter; renderDialogs(); };
 $('#dlist').onclick = (e) => {
@@ -815,6 +856,7 @@ function renderBotSettings(d) {
     <div class="box"><h3>Стили ответа · выбирает посетитель на сайте</h3>
       <div class="stl">${Object.values(d.styles).map((st) => `<div><b>${esc(st.label)}</b>${esc(st.rule)}</div>`).join('')}</div>
       <p class="ex__d" style="margin:8px 0 0">Какой стиль выбрал или сменил посетитель, видно в переписке и в списке диалогов.</p></div>
+    ${guardForm(d.guard)}
     <form class="box kb" id="kbForm"><h3>База знаний</h3>
       ${d.knowledge.map((k) => `<div class="kb__s"><div class="kb__h"><b>${esc(k.title)}</b>${k.changed ? '<span class="chip">изменено</span><button class="btn btn--ghost btn--sm" type="button" data-reset="' + k.id + '">Вернуть как было</button>' : ''}</div>
         <textarea name="${k.id}" rows="${Math.min(16, Math.max(4, k.text.split('\n').length + 2))}"${k.id === 'custom' ? ' placeholder="Например: всегда упоминай, что первый месяц подписки — в подарок. Или: не используй слово «дёшево»."' : ''}>${esc(k.text)}</textarea></div>`).join('')}
@@ -830,9 +872,28 @@ function renderBotSettings(d) {
     for (const t of e.target.querySelectorAll('textarea')) sections[t.name] = t.value;
     try { renderBotSettings(await api('/bot/knowledge', { sections })); toast('База знаний сохранена'); } catch (err) { toast(err.message); }
   };
+  sheet.querySelector('#guardForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target, rules = {};
+    for (const k of GUARD_RULES.map((r) => r[0])) {
+      rules[k] = { on: f.elements['on_' + k].checked };
+      if (f.elements['n_' + k]) rules[k].n = Number(f.elements['n_' + k].value);
+    }
+    try {
+      renderBotSettings(await api('/bot/guard', { on: f.elements.on.checked, rules, action: f.elements.action.value, pauseText: f.elements.pauseText.value, pauseTextEn: f.elements.pauseTextEn.value }));
+      toast('Охранник сохранён');
+    } catch (err) { toast(err.message); }
+  };
   sheet.onclick = async (e) => {
     const go = e.target.closest('[data-go]');
     if (go) { e.preventDefault(); closeSheet(); history.replaceState(null, '', '#' + go.dataset.go); openTab(go.dataset.go); return; }
+    const dl = e.target.closest('[data-dialog]');
+    if (dl) { e.preventDefault(); closeSheet(); DLG.sel = dl.dataset.dialog; history.replaceState(null, '', '#dialog-' + DLG.sel); openTab('dialogs'); return; }
+    const ub = e.target.closest('[data-unblock]');
+    if (ub) {
+      try { renderBotSettings(await api('/bot/unblock', { chat: ub.dataset.unblock })); toast('Разблокирован'); } catch (err) { toast(err.message); }
+      return;
+    }
     const r = e.target.closest('[data-reset],[data-rollback]');
     if (!r) return;
     try {
@@ -841,6 +902,49 @@ function renderBotSettings(d) {
       toast('Готово');
     } catch (err) { toast(err.message); }
   };
+}
+
+/* ---------- охранник: настройки ---------- */
+const GUARD_RULES = [
+  ['long', 'Больше', 'сообщений в одном разговоре'],
+  ['hour', 'Больше', 'сообщений за час с одного браузера или адреса'],
+  ['minute', 'Больше', 'сообщений за минуту'],
+  ['chats', 'Больше', 'новых разговоров за час с одного браузера или адреса'],
+  ['topic', '', 'сообщения подряд не про бизнес и не про автоматизацию'],
+  ['probe', 'Попытка выведать инструкции консультанта или обойти его правила', '']
+];
+const GUARD_ACTIONS = [
+  ['pause', 'Приостановить и сообщить мне', 'консультант молчит, посетитель видит фразу ниже'],
+  ['notify', 'Только сообщить мне', 'консультант продолжает отвечать'],
+  ['block', 'Заблокировать на сутки и сообщить', 'браузер и адрес']
+];
+const until = (ms) => (ms ? 'до ' + new Date(ms).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'навсегда');
+function guardForm(G) {
+  if (!G) return '';
+  const s = G.settings;
+  const rule = ([k, pre, post]) => {
+    const r = s.rules[k];
+    const num = r.n !== undefined ? `<input type="number" name="n_${k}" value="${r.n}" min="1" max="2000" step="1" aria-label="порог">` : '';
+    return `<label class="grule"><input type="checkbox" name="on_${k}"${r.on ? ' checked' : ''}>${pre ? esc(pre) + ' ' : ''}${num}${post ? ' ' + esc(post) : ''}</label>`;
+  };
+  const list = G.blocks.length ? `<div class="gblk">${G.blocks.map((b) => `<div>
+      <span>${b.vid ? 'браузер ' + esc(b.vid) + ' ' + until(b.vid_until) : ''}${b.vid && b.ip ? ' · ' : ''}${b.ip ? 'адрес ' + esc(b.ip) + ' ' + until(b.ip_until) : ''}</span>
+      ${b.chat_id ? `<a href="#dialogs" data-dialog="${esc(b.chat_id)}">разговор</a>` : ''}
+      ${b.chat_id ? `<button class="btn btn--ghost btn--sm" type="button" data-unblock="${esc(b.chat_id)}">Разблокировать</button>` : ''}</div>`).join('')}</div>`
+    : '<p class="ex__d" style="margin:0">Заблокированных нет.</p>';
+  return `<form class="box" id="guardForm"><h3>🛡 Охранник · защита от ботов</h3>
+    <label class="grule"><input type="checkbox" name="on"${s.on ? ' checked' : ''}>Охранник включён</label>
+    <p class="ex__d" style="margin:6px 0 0">Срабатывает, если выполнено любое включённое правило. Сообщает в Telegram с кнопками «Продолжить» и «Заблокировать на сутки».</p>
+    <div class="grules">${GUARD_RULES.map(rule).join('')}</div>
+    <h3 style="margin-top:6px">Что делать</h3>
+    <fieldset class="gact">${GUARD_ACTIONS.map(([k, t, d]) => `<label><input type="radio" name="action" value="${k}"${s.action === k ? ' checked' : ''}>${esc(t)} <span class="ex__d">— ${esc(d)}</span></label>`).join('')}</fieldset>
+    <label>Что видит посетитель на паузе<textarea name="pauseText" rows="2" maxlength="300">${esc(s.pauseText)}</textarea></label>
+    <label>То же на английской странице<textarea name="pauseTextEn" rows="2" maxlength="300">${esc(s.pauseTextEn)}</textarea></label>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 14px"><button class="btn" type="submit">Сохранить охранника</button>
+      <span class="ex__d">Стартовые пороги: 30 в разговоре, 40 в час, 6 в минуту, 5 разговоров в час, 3 не по теме.</span></div>
+    <h3>Заблокированы</h3>${list}
+    <p class="ex__d" style="margin:8px 0 0">Блокировка — по браузеру и по адресу. Адрес блокируется не дольше недели: через него может выходить целый офис или мобильный оператор.</p>
+  </form>`;
 }
 
 /* ---------- сервер: приборная панель ---------- */
