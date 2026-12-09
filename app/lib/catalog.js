@@ -65,6 +65,13 @@ export function convert(n, to, from = PRICING.currency) {
   if (!a || !b) return null;
   return roundIn(to, (Number(n) || 0) * a / b);
 }
+/** Точный перевод суммы между валютами (для финансов, без округления до тысяч); null — курса нет. */
+export function convertExact(n, to, from) {
+  if (to === from) return Number(n) || 0;
+  const a = PRICING.rub[from], b = PRICING.rub[to];
+  if (!a || !b) return null;
+  return Math.round((Number(n) || 0) * a / b * 100) / 100;
+}
 /** Валюта для клиентов, если для неё есть курс; иначе — валюта прайса. */
 export function clientCurrency() {
   return convert(1, PRICING.client) == null ? PRICING.currency : PRICING.client;

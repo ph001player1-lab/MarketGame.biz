@@ -68,7 +68,7 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
 @media(min-width:760px){.ltiles{grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}}
 .ltile{min-height:66px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:8px 9px 7px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:6px;text-align:left;cursor:pointer;font:inherit}
 .ltile b{font-family:Unbounded,Manrope,sans-serif;font-size:22px;line-height:1}
-.ltile span{font-size:12.5px;font-weight:700;line-height:1.2}
+.ltile span{font-size:12.5px;font-weight:700;line-height:1.2;overflow-wrap:anywhere;hyphens:auto}
 .ltile:hover{border-color:var(--mute)}
 .ltile[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .ltile--alarm,.ltile--alarm:hover,.ltile--alarm[aria-pressed=true]{background:var(--btn);border-color:var(--btn);color:#fff}
@@ -83,7 +83,7 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
 .lc{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:4px}
 .lc--hot{border-color:var(--btn)}
 .lc--stuck{border-color:color-mix(in oklab,var(--amber) 55%,var(--line))}
-.lc__top{display:flex;align-items:center;gap:8px}
+.lc__top{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}
 .lc__name{border:0;background:none;padding:0;font:inherit;font-size:16px;font-weight:800;color:var(--ink);cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 .lc__tag{margin-left:auto;font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--soft);white-space:nowrap}
 .lc__tag--new{background:color-mix(in oklab,var(--red) 14%,var(--card));color:var(--red)}
@@ -111,19 +111,75 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
 .stp--launch{background:color-mix(in oklab,var(--green) 16%,var(--card));color:var(--green)}
 .okmsg{margin:0;padding:12px 14px;border-radius:14px;background:color-mix(in oklab,var(--green) 14%,var(--card));color:var(--green);font-weight:700;font-size:14px}
 .muted{margin:0;color:var(--mute);font-size:14px}
+@media(min-width:760px){.ltiles--7{grid-template-columns:repeat(7,minmax(0,1fr))}}
+.stp--start{background:light-dark(#E3ECF7,#1B2533);color:light-dark(#1F3F66,#9CC2F2)}
+.stp--build{background:light-dark(#EDE6F6,#2A2236);color:light-dark(#4A2C73,#C9B2F0)}
+.stp--test{background:light-dark(#E4F1EF,#1C2C2A);color:light-dark(#1E5A52,#8FD6C8)}
+.stp--support{background:color-mix(in oklab,var(--green) 16%,var(--card));color:var(--green)}
+.stp--stopped{background:var(--soft);color:var(--mute)}
+.fcol--sup h3 i{background:var(--green)}
+.sub{font-size:15px;font-weight:800;margin:22px 0 10px}
+.fun .hero{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.fun--n i{color:var(--mute)}
+.srcs{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.src{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:7px;align-content:start}
+.src__h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.src__h b{font-size:15.5px}
+.src__h span,.src__money{color:var(--mute);font-size:13px}
+.mrow{display:grid;grid-template-columns:92px minmax(0,1fr) minmax(40px,auto);align-items:center;gap:10px;font-size:13.5px}
+.mrow>span:first-child{color:var(--mute)}
+.mrow output{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.mbar{height:8px;border-radius:99px;background:color-mix(in oklab,var(--blue) 16%,var(--card));overflow:hidden}
+.mbar i{display:block;height:100%;border-radius:99px;background:var(--blue)}
+.cats{display:grid;gap:7px}
+.cats .mrow{grid-template-columns:130px minmax(0,1fr) minmax(70px,auto)}
+.mlinks{display:grid;gap:8px;margin-top:10px}
+.mlink{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:6px}
+.mlink__h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.mlink__u{display:flex;gap:6px}
+.mlink__u input{flex:1;font-size:13px;padding:6px 9px}
+.mnav{display:inline-flex;align-items:center;gap:8px}
+.mnav b{min-width:130px;text-align:center}
+.fgrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));align-items:start;margin-top:16px}
+.flist{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.frow{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px}
+.frow:last-child{border-bottom:0}
+.frow span{flex:1;min-width:0;color:var(--mute)}
+.frow b{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.frow .x{border:0;background:none;color:var(--mute);font-size:18px;cursor:pointer;width:32px;height:32px;border-radius:8px}
+.frow .x:hover{background:var(--soft);color:var(--red)}
+.fadd summary{cursor:pointer;font-weight:800;color:var(--btn);padding:6px 0}
+.form--flat{margin:6px 0 0;padding:12px}
+.box .form--flat{border:0;padding:0;background:none;margin:0}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.ftab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.ftab th,.ftab td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.ftab th:first-child{text-align:left}
+.ftab thead th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+.ftab tbody tr:last-child>*{border-bottom:0}
+.ftab tr.on>*{background:var(--soft)}
+.plist{display:grid;gap:4px;margin-bottom:8px}
+.pitem{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--ink);font-size:15px}
+.pitem input{width:20px;height:20px;flex:none}
+.pitem span{flex:1}
+.inline{display:flex;gap:8px}
+.morelist{display:grid;gap:8px}
+.morelist button{display:flex;align-items:center;gap:14px;min-height:56px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;font-weight:800;font-size:16px;cursor:pointer;text-align:left}
+.morelist svg{width:24px;height:24px;color:var(--mute)}
+.morelist button[aria-current=page]{border-color:var(--ink)}
 /* нижнее меню на телефоне: вкладки иконками, как в приложении */
 .bnav{display:none}
 #app[hidden]~.bnav{display:none!important}
 .bnav button{position:relative;border:0;background:none;color:var(--mute);font:inherit;display:grid;justify-items:center;align-content:center;gap:3px;min-height:56px;padding:6px 0 4px;cursor:pointer;border-radius:12px}
 .bnav svg{width:25px;height:25px}
-.bnav span{font-size:11px;font-weight:700;line-height:1.1}
+.bnav span{font-size:10.5px;font-weight:700;line-height:1.1;letter-spacing:-.01em;white-space:nowrap}
 .bnav button[aria-current=page]{color:var(--red)}
 .bnav button[aria-current=page] span{font-weight:800}
 .bnav b{position:absolute;top:3px;left:calc(50% + 6px);background:var(--btn);color:#fff;border-radius:9px;padding:0 5px;min-width:18px;font-size:11px;line-height:18px;font-weight:800;text-align:center}
 @media(max-width:759px){
   :root{--navh:calc(68px + env(safe-area-inset-bottom,0px))}
   .top .tabs{display:none}
-  .bnav{position:fixed;left:0;right:0;bottom:0;z-index:15;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:color-mix(in oklab,var(--card) 94%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line);
+  .bnav{position:fixed;left:0;right:0;bottom:0;z-index:15;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.3fr) minmax(0,.7fr);background:color-mix(in oklab,var(--card) 94%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line);
     padding:4px max(4px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px))}
   main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 }
@@ -145,7 +201,7 @@ main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe
 .kv dt{color:var(--mute)}
 .kv dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 .stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.stages .btn{min-height:42px}
+.stages .btn{min-height:42px;padding-inline:6px;white-space:normal;line-height:1.15;overflow-wrap:anywhere;hyphens:auto}
 .stages button[data-done]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .stages button[aria-pressed=true]{background:var(--btn);color:#fff;border-color:var(--btn)}
 .lostbtn{width:100%;margin-top:6px;min-height:42px;border-style:dashed!important;color:var(--red)!important}
@@ -383,10 +439,12 @@ label.grule{display:flex;gap:9px;align-items:center;flex-wrap:wrap;font-weight:6
   <header class="top">
     <div class="logo">Market <b>Game</b></div>
     <nav class="tabs" role="tablist">
-      <button class="tab" role="tab" data-tab="leads" aria-selected="true">Заявки <span class="badge" id="newCount" hidden></span></button>
+      <button class="tab" role="tab" data-tab="marketing" aria-selected="false">Маркетинг</button>
       <button class="tab" role="tab" data-tab="dialogs" aria-selected="false">Диалоги <span class="badge" id="liveCount" hidden></span></button>
+      <button class="tab" role="tab" data-tab="leads" aria-selected="true">Заявки <span class="badge" id="newCount" hidden></span></button>
+      <button class="tab" role="tab" data-tab="production" aria-selected="false">Производство <span class="badge" id="hotCount" hidden></span></button>
       <button class="tab" role="tab" data-tab="prices" aria-selected="false">Прайс</button>
-      <button class="tab" role="tab" data-tab="expenses" aria-selected="false">Расходы</button>
+      <button class="tab" role="tab" data-tab="finance" aria-selected="false">Финансы</button>
       <button class="tab" role="tab" data-tab="server" aria-selected="false">Сервер</button>
       <button class="tab" role="tab" data-tab="settings" aria-selected="false">Система</button>
     </nav>
@@ -396,6 +454,20 @@ label.grule{display:flex;gap:9px;align-items:center;flex-wrap:wrap;font-weight:6
       <div class="lhead"><h2>Заявки</h2><span class="lalert" id="leadAlert"></span></div>
       <nav class="ltiles" id="ltiles" aria-label="Этапы заявок"></nav>
       <div id="leadsBody"></div>
+    </section>
+
+    <section id="marketing" hidden>
+      <div class="bar">
+        <h2>Маркетинг</h2>
+        <div class="seg" role="group" aria-label="Период"><button type="button" data-mdays="1">Сегодня</button><button type="button" data-mdays="7" aria-pressed="true">7 дней</button><button type="button" data-mdays="30">30 дней</button></div>
+      </div>
+      <div id="mkBody"><div class="empty">Загружаю…</div></div>
+    </section>
+
+    <section id="production" hidden>
+      <div class="lhead"><h2>Производство</h2><span class="lalert" id="prodAlert"></span></div>
+      <nav class="ltiles ltiles--7" id="ptiles" aria-label="Этапы проектов"></nav>
+      <div id="prodBody"></div>
     </section>
 
     <section id="dialogs" hidden>
@@ -416,10 +488,15 @@ label.grule{display:flex;gap:9px;align-items:center;flex-wrap:wrap;font-weight:6
       </div>
     </section>
 
-    <section id="expenses" hidden>
+    <section id="finance" hidden>
       <div class="bar">
-        <h2>Расходы</h2>
-        <button class="btn btn--sm" type="button" id="addExp">Добавить расход</button>
+        <h2>Финансы</h2>
+        <div class="mnav"><button class="btn btn--ghost btn--sm" type="button" id="finPrev" aria-label="Предыдущий месяц">‹</button><b id="finMonth"></b><button class="btn btn--ghost btn--sm" type="button" id="finNext" aria-label="Следующий месяц">›</button></div>
+      </div>
+      <div id="finBody"><div class="empty">Загружаю…</div></div>
+      <div class="bar" style="margin-top:26px">
+        <h3 class="sub" style="margin:0 auto 0 0">Регулярные платежи</h3>
+        <button class="btn btn--sm" type="button" id="addExp">Добавить платёж</button>
       </div>
       <form class="form" id="expForm" hidden>
         <label>Категория<input name="category" required placeholder="Сервер, домен, ИИ…"></label>
@@ -432,6 +509,7 @@ label.grule{display:flex;gap:9px;align-items:center;flex-wrap:wrap;font-weight:6
         <label>Начало<input name="startedOn" type="date"></label>
         <label>Напомнить за, дней<input name="remind" value="3, 1"></label>
         <label style="align-content:end;grid-auto-flow:column;justify-content:start;gap:8px"><input name="autoRenew" type="checkbox" checked style="width:auto"> Автопродление</label>
+        <label>Канал, если это маркетинг<select name="source"><option value="">— не маркетинг —</option></select></label>
         <label class="full">Заметка<textarea name="notes"></textarea></label>
         <div class="full" style="display:flex;gap:8px"><button class="btn" type="submit">Сохранить</button><button class="btn btn--ghost" type="button" id="expCancel">Отмена</button></div>
       </form>
@@ -462,12 +540,11 @@ label.grule{display:flex;gap:9px;align-items:center;flex-wrap:wrap;font-weight:6
 
 <div class="sheet" id="sheet" hidden><div class="sheet__in" id="sheetIn" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div></div>
 <nav class="bnav" aria-label="Разделы">
-    <button type="button" data-tab="leads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l2.5-7.5A2 2 0 0 1 8.4 4h7.2a2 2 0 0 1 1.9 1.5L20 13"/><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5h-4.5l-1.5 2.5h-4L8.5 13z"/></svg><span>Заявки</span><b id="newCountB" hidden></b></button>
+    <button type="button" data-tab="marketing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4a1 1 0 0 0 1 1h3l5 4V5L7 9H4a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></svg><span>Маркетинг</span></button>
     <button type="button" data-tab="dialogs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 21 12z"/></svg><span>Диалоги</span><b id="liveCountB" hidden></b></button>
-    <button type="button" data-tab="prices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Прайс</span></button>
-    <button type="button" data-tab="expenses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/><path d="M6 6V4.5A1.5 1.5 0 0 1 7.5 3h11"/></svg><span>Расходы</span></button>
-    <button type="button" data-tab="server"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></svg><span>Сервер</span></button>
-    <button type="button" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Система</span></button>
+    <button type="button" data-tab="leads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l2.5-7.5A2 2 0 0 1 8.4 4h7.2a2 2 0 0 1 1.9 1.5L20 13"/><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5h-4.5l-1.5 2.5h-4L8.5 13z"/></svg><span>Заявки</span><b id="newCountB" hidden></b></button>
+    <button type="button" data-tab="production"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V11l5 3v-3l5 3v-3l5 3V4h3v17z"/><path d="M7 17h2M12 17h2"/></svg><span>Производство</span><b id="hotCountB" hidden></b></button>
+    <button type="button" id="moreBtn"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Ещё</span></button>
   </nav>
 <div class="toast" id="toast" role="status" hidden></div>
 
@@ -518,31 +595,44 @@ $('#step2').onsubmit = async (e) => {
 $('#logout').onclick = async () => { await api('/logout', {}).catch(() => {}); location.hash = ''; showLogin(); };
 
 /* ---------- вкладки ---------- */
-const TABS = ['leads', 'dialogs', 'prices', 'expenses', 'server', 'settings'];
+const TABS = ['marketing', 'dialogs', 'leads', 'production', 'prices', 'finance', 'server', 'settings'];
+// на телефоне эти разделы — в «Ещё»: внизу помещаются только четыре раздела воронки
+const MORE = [['prices', 'Прайс'], ['finance', 'Финансы'], ['server', 'Сервер'], ['settings', 'Система']];
+const MORE_ICON = {"prices": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z\"/><circle cx=\"7.5\" cy=\"7.5\" r=\"1.5\"/></svg>", "finance": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"6\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M3 10h18M16 15h2\"/><path d=\"M6 6V4.5A1.5 1.5 0 0 1 7.5 3h11\"/></svg>", "server": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"7\" rx=\"2\"/><rect x=\"3\" y=\"13\" width=\"18\" height=\"7\" rx=\"2\"/><path d=\"M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6\"/></svg>", "settings": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1\"/></svg>"};
 function openTab(name) {
   for (const b of document.querySelectorAll('.tab')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
   for (const b of document.querySelectorAll('.bnav [data-tab]')) { if (b.dataset.tab === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   for (const id of TABS) $('#' + id).hidden = id !== name;
   if (name !== 'server') stopServer();
   if (name === 'dialogs') loadDialogs().catch((e) => toast(e.message));
-  if (name === 'expenses') loadExpenses();
+  if (name === 'finance') loadFinance().catch((e) => toast(e.message));
+  if (name === 'marketing') loadMarketing().catch((e) => toast(e.message));
+  if (name === 'production') loadProjects().catch((e) => toast(e.message));
+  if (MORE.some(([k]) => k === name)) $('#moreBtn').setAttribute('aria-current', 'page'); else $('#moreBtn').removeAttribute('aria-current');
   if (name === 'settings') renderSys();
   if (name === 'prices') loadPrices().catch((e) => toast(e.message));
   if (name === 'server') startServer();
 }
 for (const b of document.querySelectorAll('.tab, .bnav [data-tab]')) b.onclick = () => { history.replaceState(null, '', '#' + b.dataset.tab); openTab(b.dataset.tab); scrollTo(0, 0); };
+// «Ещё»: прайс, финансы, сервер, система — списком поверх экрана
+$('#moreBtn').onclick = () => {
+  const cur = TABS.find((t) => !$('#' + t).hidden);
+  openSheet(`<div class="sheet__top"><h2 id="sheetTitle">Ещё</h2><button class="btn btn--ghost btn--sm" type="button" data-close>Закрыть</button></div>
+    <div class="morelist">${MORE.map(([k, label]) => `<button type="button" data-more="${k}"${k === cur ? ' aria-current="page"' : ''}>${MORE_ICON[k]}${label}</button>`).join('')}</div>`);
+  $('#sheetIn').onclick = (e) => { const b = e.target.closest('[data-more]'); if (!b) return; closeSheet(); history.replaceState(null, '', '#' + b.dataset.more); openTab(b.dataset.more); scrollTo(0, 0); };
+};
 
 /* ---------- заявки ---------- */
 const statusLabel = (k) => (ME.statuses.find((s) => s[0] === k) || [k, k])[1];
 // Заявка «зависла», если 5 дней на ней ничего не происходило: ни смены этапа, ни заметки
 const STUCK_DAYS = 5;
-const WORK = ['new', 'talk', 'audit', 'mockup', 'contract'];
+const WORK = ['new', 'talk', 'audit', 'mockup'];
 const daysSince = (iso) => (Date.now() - Date.parse(iso)) / 86400000;
 const isHot = (l) => l.status === 'new' && (Date.now() - Date.parse(l.created_at)) / 60000 > 120;
 const isStuck = (l) => WORK.includes(l.status) && l.status !== 'new' && daysSince(l.updated_at) >= STUCK_DAYS;
 function nextStage(k) {
   const i = ME.statuses.findIndex((s) => s[0] === k);
-  return i < 0 || k === 'launch' || k === 'lost' ? null : ME.statuses[i + 1][0];
+  return i < 0 || k === 'contract' || k === 'lost' ? null : ME.statuses[i + 1][0];
 }
 const bizLine = (l) => [l.industry ? l.industry + (l.size ? ', ' + l.size + ' сотр.' : '') : l.size ? l.size + ' сотр.' : '', l.processes.join(', ')]
   .filter(Boolean).join(' · ') || (l.source === 'form' ? 'с формы на сайте' : 'от консультанта');
@@ -613,7 +703,7 @@ $('#leadsBody').onclick = async (e) => {
   const nx = e.target.closest('[data-next]');
   if (!nx) return;
   nx.disabled = true;
-  try { await api(`/leads/${nx.dataset.next}/status`, { status: nx.dataset.to }); toast('Этап: ' + statusLabel(nx.dataset.to)); await loadLeads(); }
+  try { await api(`/leads/${nx.dataset.next}/status`, { status: nx.dataset.to }); toast(nx.dataset.to === 'contract' ? 'Договор: проект создан в «Производстве»' : 'Этап: ' + statusLabel(nx.dataset.to)); await loadLeads(); loadProjects().catch(() => {}); }
   catch (err) { nx.disabled = false; toast(err.message); }
 };
 async function loadLeads() { const d = await api('/leads'); LEADS = d.leads; renderLeads(); }
@@ -673,6 +763,7 @@ function renderLead(l) {
       ${l.comment ? `<dt>Комментарий</dt><dd>${esc(l.comment)}</dd>` : ''}
       ${l.pains && l.pains.length ? `<dt>Боли</dt><dd>${l.pains.map(esc).join('; ')}</dd>` : ''}
     </dl></div>
+    ${l.project_id ? `<div class="box"><h3>Производство</h3><p style="margin:0 0 8px">Договор подписан — по заявке идёт проект № ${l.project_id}.</p><button class="btn btn--sm" type="button" data-open-proj="${l.project_id}">Открыть проект</button></div>` : ''}
     <div class="box"><h3>Этап</h3>
       <div class="stages">${ME.statuses.filter(([k]) => k !== 'lost').map(([k, label], i) => {
         const done = l.status !== 'lost' && i < ME.statuses.findIndex((x) => x[0] === l.status);
@@ -693,6 +784,7 @@ function renderLead(l) {
     </div>
     <div class="box"><h3>Разговор с консультантом</h3>${transcript(l.transcript)}</div>`);
   const sheet = $('#sheetIn');
+  sheet.querySelector('[data-open-proj]')?.addEventListener('click', (e) => { closeSheet(); openTab('production'); openProject(Number(e.target.dataset.openProj)); });
   sheet.querySelectorAll('[data-status]').forEach((b) => b.onclick = async () => {
     if (b.dataset.status === 'lost') { const f = sheet.querySelector('#lostForm'); f.hidden = !f.hidden; return; }
     try { const d = await api(`/leads/${l.id}/status`, { status: b.dataset.status }); renderLead(d.lead); loadLeads(); toast('Этап: ' + statusLabel(d.lead.status)); }
@@ -730,9 +822,6 @@ function renderDialogs() {
   liveBadge(counts);
   for (const b of document.querySelectorAll('[data-days]')) b.setAttribute('aria-pressed', String(+b.dataset.days === DLG.days));
   $('#funnel').innerHTML = [
-    ['Открыли сайт', f.visits, ''],
-    ['Досмотрели ролик', f.watched, pct(f.watched, f.visits) + ' от посетителей'],
-    ['Пересмотрели ролик', f.replays, pct(f.replays, f.visits) + ' от посетителей'],
     ['Открыли чат', f.opens, pct(f.opens, f.visits) + ' от посетителей'],
     ['Начали разговор', f.started, pct(f.started, f.visits) + ' от посетителей'],
     ['Схема собрана', f.mapped, pct(f.mapped, f.started) + ' от разговоров'],
@@ -841,16 +930,17 @@ function renderExpenses(d) {
 $('#expBody').onclick = async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   try {
-    if (b.dataset.paid) { renderExpenses(await api(`/expenses/${b.dataset.paid}/paid`, {})); toast('Следующая дата перенесена'); }
-    if (b.dataset.arch && confirm('Убрать расход в архив? Напоминаний больше не будет.')) renderExpenses(await api(`/expenses/${b.dataset.arch}/archive`, {}));
+    if (b.dataset.paid) { await api(`/expenses/${b.dataset.paid}/paid`, {}); await loadFinance(); toast('Оплата записана в расходы, следующая дата перенесена'); }
+    if (b.dataset.arch && confirm('Убрать платёж в архив? Напоминаний больше не будет.')) { await api(`/expenses/${b.dataset.arch}/archive`, {}); await loadFinance(); }
     if (b.dataset.edit) showExpForm(EXP.find((x) => x.id === Number(b.dataset.edit)));
   } catch (err) { toast(err.message); }
 };
 function showExpForm(e) {
   editing = e ? e.id : null;
   const f = $('#expForm'); f.reset(); f.hidden = false;
+  f.elements.source.innerHTML = '<option value="">— не маркетинг —</option>' + Object.values(ME.channels).map((v) => `<option>${esc(v)}</option>`).join('');
   if (e) {
-    for (const k of ['category', 'vendor', 'item', 'amount', 'currency', 'period', 'notes']) f.elements[k].value = e[k] ?? '';
+    for (const k of ['category', 'vendor', 'item', 'amount', 'currency', 'period', 'notes', 'source']) f.elements[k].value = e[k] ?? '';
     f.elements.nextPayment.value = e.next_payment || '';
     f.elements.startedOn.value = e.started_on || '';
     f.elements.remind.value = e.remind_days.join(', ');
@@ -866,11 +956,315 @@ $('#expForm').onsubmit = async (e) => {
   const body = {
     category: f.category.value, vendor: f.vendor.value, item: f.item.value, amount: f.amount.value, currency: f.currency.value,
     period: f.period.value, nextPayment: f.nextPayment.value, startedOn: f.startedOn.value || null, notes: f.notes.value,
-    autoRenew: f.autoRenew.checked, remindDaysBefore: f.remind.value.split(/[ ,;]+/).filter(Boolean).map(Number)
+    autoRenew: f.autoRenew.checked, remindDaysBefore: f.remind.value.split(/[ ,;]+/).filter(Boolean).map(Number), source: f.source.value
   };
-  try { renderExpenses(await api(editing ? `/expenses/${editing}` : '/expenses', body)); e.target.hidden = true; toast('Сохранено'); }
+  try { await api(editing ? `/expenses/${editing}` : '/expenses', body); e.target.hidden = true; await loadFinance(); toast('Сохранено'); }
   catch (err) { toast(err.message); }
 };
+
+/* ---------- маркетинг: откуда заходят и во что превращаются ---------- */
+const MK = { days: 7, data: null };
+const MONTHS_N = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+const monthName = (ym) => { const [y, m] = ym.split('-').map(Number); return `${MONTHS_N[m - 1]} ${y}`; };
+const share = (n, of) => (of ? Math.round(n / of * 100) + '%' : '—');
+const kpi = (label, value, note, cls = '') => `<div class="${cls}"><small>${esc(label)}</small><b>${value}</b>${note ? `<i>${esc(note)}</i>` : ''}</div>`;
+// Строка «полоски»: название, полоска (доля от лучшего источника по этой цифре) и само число
+const meter = (label, n, max, shown = n) => `<div class="mrow"><span>${esc(label)}</span><span class="mbar" title="${esc(label)}: ${esc(shown)}"><i style="width:${max ? Math.max(n ? 3 : 0, Math.round(n / max * 100)) : 0}%"></i></span><output>${esc(shown)}</output></div>`;
+async function loadMarketing() { MK.data = await api('/marketing?days=' + MK.days); renderMarketing(); }
+function renderMarketing() {
+  const d = MK.data, f = d.funnel, cur = d.currency;
+  for (const b of document.querySelectorAll('[data-mdays]')) b.setAttribute('aria-pressed', String(+b.dataset.mdays === MK.days));
+  const max = {};
+  for (const k of ['visitors', 'chats', 'leads', 'contracts']) max[k] = Math.max(0, ...d.sources.map((s) => s[k]));
+  const srcCard = (s) => {
+    const parts = [];
+    if (s.spend) parts.push(`потрачено ${money2(s.spend, cur)}`);
+    if (s.perLead) parts.push(`заявка ${money2(s.perLead, cur)}`);
+    if (s.revenue) parts.push(`доход ${money2(s.revenue, cur)}`);
+    if (s.payback != null) parts.push(`окупаемость ×${s.payback}`);
+    return `<article class="src"><div class="src__h"><b>${esc(s.source)}</b><span>${s.visitors} посет. · ${share(s.leads, s.visitors)} в заявку</span></div>
+      ${meter('Посетители', s.visitors, max.visitors)}${meter('Диалоги', s.chats, max.chats)}${meter('Заявки', s.leads, max.leads)}${meter('Договоры', s.contracts, max.contracts)}
+      ${parts.length ? `<div class="src__money">${parts.join(' · ')}</div>` : ''}</article>`;
+  };
+  const chOpts = Object.entries(ME.channels).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+  $('#mkBody').innerHTML = `
+    <div class="fun fun--n">
+      ${kpi('Заходы на сайт', f.visits, 'главная цифра раздела', 'hero')}
+      ${kpi('Посетители', f.visitors, 'разные браузеры')}
+      ${kpi('Досмотрели ролик', f.watched, share(f.watched, f.visitors) + ' от посетителей')}
+      ${kpi('Открыли чат', f.opens, share(f.opens, f.visitors) + ' от посетителей')}
+      ${kpi('Разговоры', f.chats, share(f.chats, f.visitors) + ' от посетителей')}
+      ${kpi('Заявки', f.leads, share(f.leads, f.visitors) + ' от посетителей')}
+      ${kpi('Договоры', f.contracts, share(f.contracts, f.leads) + ' от заявок')}
+    </div>
+    <h3 class="sub">Источники</h3>
+    ${d.sources.length ? `<div class="srcs">${d.sources.map(srcCard).join('')}</div>` : '<div class="empty">За этот период заходов нет.</div>'}
+    <p class="ex__d">Источник запоминается при первом заходе браузера: метки ссылки или сайт, с которого перешли. «Без источника» — заходы до 9 декабря 2026, когда сайт ещё не записывал, откуда пришёл посетитель. Расход на канал берётся из «Финансов»: расходы с категорией «Маркетинг» и выбранным каналом.</p>
+    ${d.unconverted.length ? `<p class="ex__d">Без курса не посчитаны: ${d.unconverted.map((u) => esc(u.amount + ' ' + u.currency)).join(', ')}.</p>` : ''}
+    <h3 class="sub">Ссылки с метками</h3>
+    <p class="ex__d" style="margin-top:0">Дайте каждому месту свою ссылку — заходы по ней сами попадут в нужный канал.</p>
+    <form class="form" id="mkLinkForm">
+      <label>Канал<select name="source" required>${chOpts}</select></label>
+      <label>Где будет ссылка<input name="title" required maxlength="80" placeholder="шапка профиля, пост 12 декабря…"></label>
+      <label>Страница<select name="lang"><option value="ru">Русская</option><option value="en">Английская</option></select></label>
+      <div style="align-self:end"><button class="btn" type="submit">Создать ссылку</button></div>
+    </form>
+    <div class="mlinks">${d.links.length ? d.links.map((l) => `<div class="mlink">
+      <div class="mlink__h"><b>${esc(l.title)}</b><span class="muted">${l.visitors} посет. за 30 дней</span></div>
+      <div class="mlink__u"><input readonly value="${esc(l.url)}" aria-label="Ссылка ${esc(l.title)}"><button class="btn btn--sm" type="button" data-copy="${esc(l.url)}">Копировать</button><button class="btn btn--ghost btn--sm" type="button" data-unlink="${l.id}">Убрать</button></div>
+    </div>`).join('') : '<p class="muted">Ссылок пока нет.</p>'}</div>`;
+}
+const money2 = (n, cur) => money(Math.round(n), cur);
+for (const b of document.querySelectorAll('[data-mdays]')) b.onclick = () => { MK.days = +b.dataset.mdays; loadMarketing().catch((e) => toast(e.message)); };
+$('#mkBody').addEventListener('submit', async (e) => {
+  if (e.target.id !== 'mkLinkForm') return;
+  e.preventDefault();
+  const f = e.target.elements;
+  try { MK.data = await api('/marketing/links', { source: f.source.value, title: f.title.value, lang: f.lang.value, days: MK.days }); renderMarketing(); toast('Ссылка готова — скопируйте её'); }
+  catch (err) { toast(err.message); }
+});
+$('#mkBody').addEventListener('click', async (e) => {
+  const c = e.target.closest('[data-copy]');
+  if (c) {
+    try { await navigator.clipboard.writeText(c.dataset.copy); toast('Ссылка скопирована'); }
+    catch { const i = c.parentElement.querySelector('input'); i.select(); toast('Выделил ссылку — скопируйте её'); }
+    return;
+  }
+  const u = e.target.closest('[data-unlink]');
+  if (u && confirm('Убрать ссылку из списка? Заходы по ней останутся в отчётах.')) {
+    try { MK.data = await api(`/marketing/links/${u.dataset.unlink}/archive`, { days: MK.days }); renderMarketing(); } catch (err) { toast(err.message); }
+  }
+});
+
+/* ---------- производство: проекты из договоров ---------- */
+let PROJ = [], PSEL = 'all';
+const PWORK = ['start', 'build', 'test', 'launch'];
+const pLabel = (k) => (ME.pstages.find((s) => s[0] === k) || [k, k])[1];
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const lateDays = (p) => (PWORK.includes(p.stage) && p.due_on && p.due_on < todayStr() ? Math.round((Date.parse(todayStr()) - Date.parse(p.due_on)) / 86400000) : 0);
+const pIdle = (p) => PWORK.includes(p.stage) && daysSince(p.updated_at) >= STUCK_DAYS;
+const pHot = (p) => lateDays(p) > 0 || pIdle(p);
+const pNext = (k) => { const i = PWORK.concat('support').indexOf(k); return i >= 0 && i < 4 ? PWORK.concat('support')[i + 1] : null; };
+const procLine = (p) => { const n = p.processes.length, d = p.processes.filter((x) => x.done).length; return n ? `процессы: ${d} из ${n} готово` : ''; };
+const dueLine = (p) => (p.due_on && PWORK.includes(p.stage) ? `запуск до ${fmtDay(p.due_on)}` : '');
+const sums = (p) => (p.launch || p.monthly ? [p.launch ? money(p.launch, p.currency || 'USD') : '', p.monthly ? money(p.monthly, p.currency || 'USD') + '/мес' : ''].filter(Boolean).join(' + ') : '');
+function pTag(p) {
+  const late = lateDays(p);
+  if (late) return `<span class="lc__tag lc__tag--hot">просрочен на ${late} дн.</span>`;
+  if (pIdle(p)) return `<span class="lc__tag lc__tag--stuck">${Math.floor(daysSince(p.updated_at))} дн. без движения</span>`;
+  return `<span class="stp stp--${p.stage}">${esc(pLabel(p.stage))}</span>`;
+}
+function projBox(p) {
+  const nx = pNext(p.stage);
+  const l = { via: p.via, contact: p.contact };
+  return `<article class="lc${lateDays(p) ? ' lc--hot' : pIdle(p) ? ' lc--stuck' : ''}">
+    <div class="lc__top"><button class="lc__name" type="button" data-proj="${p.id}">${esc(p.name)}</button><small class="muted">№ ${p.id}</small>${pTag(p)}</div>
+    <span class="lc__sub">${esc([pLabel(p.stage), procLine(p), dueLine(p), sums(p)].filter(Boolean).join(' · '))}</span>
+    <div class="lc__acts">${writeBtn(l, true, true)}${nx ? `<button class="btn btn--ghost btn--sm" type="button" data-pnext="${p.id}" data-to="${nx}">→ ${esc(pLabel(nx))}</button>` : ''}</div>
+  </article>`;
+}
+const projRow = (p) => `<button class="lrow" type="button" data-proj="${p.id}"><span class="lrow__who"><b>${esc(p.name)}</b><span>${esc([procLine(p), dueLine(p) || sums(p)].filter(Boolean).join(' · ') || 'без деталей')}</span></span>
+  <span class="stp stp--${p.stage}">${esc(pLabel(p.stage))}</span><span class="lrow__age">${since(p.updated_at)}</span></button>`;
+async function loadProjects() { PROJ = (await api('/projects')).projects; renderProjects(); }
+function renderProjects() {
+  const hot = PROJ.filter(pHot).sort((a, b) => lateDays(b) - lateDays(a) || Date.parse(a.updated_at) - Date.parse(b.updated_at));
+  for (const id of ['#hotCount', '#hotCountB']) { $(id).hidden = !hot.length; $(id).textContent = hot.length; }
+  $('#prodAlert').textContent = hot.length ? `${hot.length} горят` : PROJ.length ? 'всё по плану' : '';
+  $('#prodAlert').className = 'lalert' + (hot.length ? '' : ' lalert--ok');
+  const count = (k) => PROJ.filter((p) => p.stage === k).length;
+  const tiles = [['all', 'В работе', PROJ.filter((p) => PWORK.includes(p.stage)).length], ...ME.pstages.map(([k, label]) => [k, label, count(k)])];
+  $('#ptiles').innerHTML = tiles.map(([k, label, n]) => `<button class="ltile" type="button" data-ptile="${k}" aria-pressed="${PSEL === k}"><b>${n}</b><span>${esc(label)}</span></button>`).join('');
+  const body = $('#prodBody');
+  if (!PROJ.length) { body.innerHTML = '<div class="empty">Проектов пока нет. Проект появится сам, когда заявка дойдёт до этапа «Договор».</div>'; return; }
+  if (PSEL !== 'all') {
+    const list = PROJ.filter((p) => p.stage === PSEL);
+    body.innerHTML = `<div class="fcol"><h3>${esc(pLabel(PSEL))} · ${list.length}</h3>${list.length ? `<div class="lgrid">${list.map(projBox).join('')}</div>` : '<p class="muted">На этом этапе пусто.</p>'}</div>`;
+    return;
+  }
+  const work = PROJ.filter((p) => PWORK.includes(p.stage) && !pHot(p)).sort((a, b) => PWORK.indexOf(b.stage) - PWORK.indexOf(a.stage));
+  const sup = PROJ.filter((p) => p.stage === 'support');
+  body.innerHTML = `<div class="focus">
+    <section class="fcol fcol--now"><h3><i></i>Горит · ${hot.length}</h3>${hot.length ? hot.map(projBox).join('') : '<p class="okmsg">Сроки не горят.</p>'}
+      <p class="muted">Горит — прошёл срок запуска или ${STUCK_DAYS} дней без движения: ни смены этапа, ни заметки, ни оплаты.</p></section>
+    <section class="fcol"><h3><i></i>Идут по плану · ${work.length}</h3>${work.length ? `<div class="lrows">${work.map(projRow).join('')}</div>` : '<p class="muted">Пока пусто.</p>'}</section>
+    <section class="fcol fcol--sup"><h3><i></i>Сопровождение · ${sup.length}</h3>${sup.length ? `<div class="lrows">${sup.map(projRow).join('')}</div>` : '<p class="muted">Клиентов на подписке пока нет.</p>'}</section>
+  </div>`;
+}
+$('#ptiles').onclick = (e) => { const t = e.target.closest('[data-ptile]'); if (t) { PSEL = t.dataset.ptile; renderProjects(); } };
+$('#prodBody').onclick = async (e) => {
+  const c = e.target.closest('[data-proj]');
+  if (c) { openProject(Number(c.dataset.proj)); return; }
+  const nx = e.target.closest('[data-pnext]');
+  if (!nx) return;
+  nx.disabled = true;
+  try { await api(`/projects/${nx.dataset.pnext}/stage`, { stage: nx.dataset.to }); toast('Этап: ' + pLabel(nx.dataset.to)); await loadProjects(); }
+  catch (err) { nx.disabled = false; toast(err.message); }
+};
+async function openProject(id) {
+  history.replaceState(null, '', '#project-' + id);
+  try { renderProject((await api('/projects/' + id)).project); } catch (err) { toast(err.message); }
+}
+const CURS = ['RUB', 'USD', 'EUR', 'THB'];
+const curOpts = (sel) => CURS.map((c) => `<option${c === sel ? ' selected' : ''}>${c}</option>`).join('');
+const kindOpts = () => Object.entries(ME.payKinds).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+function renderProject(p) {
+  const l = { via: p.via, contact: p.contact };
+  const ci = PWORK.concat('support').indexOf(p.stage);
+  const done = p.processes.filter((x) => x.done).length;
+  const paid = p.paid.length ? p.paid.map((x) => money(x.sum, x.currency)).join(' + ') : 'пока ничего';
+  openSheet(`
+    <div class="sheet__top"><h2 id="sheetTitle">№ ${p.id} · ${esc(p.name)}</h2><button class="btn btn--ghost btn--sm" data-close>Закрыть</button></div>
+    ${writeBtn(l) ? `<div class="write">${writeBtn(l).replace('btn--sm', '')}<span class="muted">${esc(p.contact || '')}</span></div>` : ''}
+    <div class="box"><h3>Клиент</h3><dl class="kv">
+      ${p.contact ? `<dt>${esc(p.via || 'Контакт')}</dt><dd>${contactLink(p.via, p.contact)}</dd>` : ''}
+      ${p.industry ? `<dt>Бизнес</dt><dd>${esc(p.industry)}${p.size ? ', ' + esc(p.size) + ' сотр.' : ''}</dd>` : ''}
+      <dt>Договор</dt><dd>${fmtTime(p.created_at)}${p.lead_id ? ` · <a href="#lead-${p.lead_id}" data-plead="${p.lead_id}">заявка № ${p.lead_id}</a>` : ''}</dd>
+    </dl></div>
+    <div class="box"><h3>Этап</h3>
+      <div class="stages">${ME.pstages.filter(([k]) => k !== 'stopped').map(([k, label], i) => `<button class="btn btn--ghost btn--sm" type="button" data-pstage="${k}" aria-pressed="${p.stage === k}"${p.stage !== 'stopped' && i < ci ? ' data-done' : ''}>${p.stage !== 'stopped' && i < ci ? '✓ ' : ''}${esc(label)}</button>`).join('')}</div>
+      <button class="btn btn--ghost btn--sm lostbtn" type="button" data-pstop aria-pressed="${p.stage === 'stopped'}">${p.stage === 'stopped' ? 'Остановлен' : 'Остановить проект…'}</button>
+      <form id="stopForm" hidden style="margin-top:10px;display:grid;gap:8px"><input name="reason" required maxlength="300" placeholder="Почему: клиент отказался, не оплатил, пауза…"><button class="btn btn--sm" type="submit">Остановить</button></form>
+      ${p.stage === 'stopped' && p.stop_reason ? `<p class="ex__d" style="margin:8px 0 0">Причина: ${esc(p.stop_reason)}</p>` : ''}
+    </div>
+    <div class="box"><h3>Процессы · ${done} из ${p.processes.length} готово</h3>
+      <div class="plist">${p.processes.map((x, i) => `<label class="pitem"><input type="checkbox" data-pi="${i}"${x.done ? ' checked' : ''}><span>${esc(x.name)}</span><button class="btn btn--ghost btn--sm" type="button" data-prm="${i}" aria-label="Убрать ${esc(x.name)}">×</button></label>`).join('') || '<p class="muted">Процессов нет — добавьте.</p>'}</div>
+      <form id="procForm" class="inline"><input name="name" required maxlength="60" placeholder="Например: Продажи"><button class="btn btn--ghost btn--sm" type="submit">Добавить</button></form>
+    </div>
+    <div class="box"><h3>Деньги и срок</h3>
+      <form id="moneyForm" class="form form--flat">
+        <label>Запуск<input name="launch" type="number" min="0" step="1" value="${p.launch ?? ''}"></label>
+        <label>Подписка в месяц<input name="monthly" type="number" min="0" step="1" value="${p.monthly ?? ''}"></label>
+        <label>Валюта<select name="currency">${curOpts(p.currency || 'RUB')}</select></label>
+        <label>Срок запуска<input name="due_on" type="date" value="${p.due_on || ''}"></label>
+        <div class="full"><button class="btn btn--sm" type="submit">Сохранить</button></div>
+      </form>
+    </div>
+    <div class="box"><h3>Оплаты · получено ${esc(paid)}</h3>
+      ${p.payments.length ? `<div class="flist">${p.payments.map((y) => `<div class="frow"><span>${fmtDay(y.paid_on)} · ${esc(ME.payKinds[y.kind] || y.kind)}${y.note ? ' · ' + esc(y.note) : ''}</span><b>${money(y.amount, y.currency)}</b></div>`).join('')}</div>` : ''}
+      <form id="payForm" class="form form--flat">
+        <label>Сумма<input name="amount" type="number" min="0" step="1" required></label>
+        <label>Валюта<select name="currency">${curOpts(p.currency || 'RUB')}</select></label>
+        <label>За что<select name="kind">${kindOpts()}</select></label>
+        <label>Дата<input name="paid_on" type="date" value="${todayStr()}" required></label>
+        <div class="full"><button class="btn btn--sm" type="submit">Записать оплату</button><span class="ex__d"> Оплата попадёт в доходы в «Финансах».</span></div>
+      </form>
+    </div>
+    <div class="box"><h3>Заметки</h3>
+      <div class="notes">${p.notes.map((n) => `<div class="note">${esc(n.text)}<br><small>${fmtTime(n.created_at)}</small></div>`).join('') || '<p class="ex__d">Пока пусто.</p>'}</div>
+      <form id="pNoteForm" style="display:grid;gap:8px"><textarea name="text" placeholder="Созвонились, показали тест продаж…" required></textarea><button class="btn btn--sm" type="submit">Добавить заметку</button></form>
+    </div>`);
+  const sheet = $('#sheetIn');
+  const send = async (path, body, msg) => {
+    try { const d = await api(`/projects/${p.id}${path}`, body); renderProject(d.project); loadProjects().catch(() => {}); if (msg) toast(msg); }
+    catch (err) { toast(err.message); }
+  };
+  sheet.querySelectorAll('[data-pstage]').forEach((b) => { b.onclick = () => send('/stage', { stage: b.dataset.pstage }, 'Этап: ' + pLabel(b.dataset.pstage)); });
+  sheet.querySelector('[data-pstop]').onclick = () => { const f = sheet.querySelector('#stopForm'); f.hidden = !f.hidden; if (!f.hidden) f.elements.reason.focus(); };
+  sheet.querySelector('#stopForm').onsubmit = (e) => { e.preventDefault(); send('/stage', { stage: 'stopped', reason: e.target.elements.reason.value }, 'Проект остановлен'); };
+  sheet.querySelectorAll('[data-pi]').forEach((c) => { c.onchange = () => send('/process', { index: Number(c.dataset.pi), done: c.checked }); });
+  sheet.querySelectorAll('[data-prm]').forEach((b) => { b.onclick = (e) => { e.preventDefault(); if (confirm('Убрать процесс из проекта?')) send('/process', { index: Number(b.dataset.prm), remove: true }); }; });
+  sheet.querySelector('#procForm').onsubmit = (e) => { e.preventDefault(); send('/process', { add: e.target.elements.name.value }); };
+  sheet.querySelector('#moneyForm').onsubmit = (e) => {
+    e.preventDefault(); const f = e.target.elements;
+    send('', { launch: f.launch.value, monthly: f.monthly.value, currency: f.currency.value, due_on: f.due_on.value }, 'Сохранено');
+  };
+  sheet.querySelector('#payForm').onsubmit = (e) => {
+    e.preventDefault(); const f = e.target.elements;
+    send('/payments', { amount: f.amount.value, currency: f.currency.value, kind: f.kind.value, paid_on: f.paid_on.value }, 'Оплата записана');
+  };
+  sheet.querySelector('#pNoteForm').onsubmit = (e) => { e.preventDefault(); send('/notes', { text: e.target.elements.text.value }); };
+  sheet.querySelector('[data-plead]')?.addEventListener('click', (e) => { e.preventDefault(); openTab('leads'); openLead(Number(e.target.dataset.plead)); });
+}
+
+/* ---------- финансы: доходы, расходы, прибыль ---------- */
+const FIN = { month: null, data: null };
+async function loadFinance() {
+  FIN.data = await api('/finance' + (FIN.month ? '?month=' + FIN.month : ''));
+  FIN.month = FIN.data.month;
+  renderFinance();
+}
+function renderFinance() {
+  const d = FIN.data, cur = d.currency;
+  const m = (n) => money(Math.round(n), cur);
+  const signed = (n) => (n < 0 ? '−' + m(-n) : m(n));
+  $('#finMonth').textContent = monthName(d.month);
+  $('#finNext').disabled = d.month >= d.current;
+  const conv = (r) => (r.currency !== cur && r.value != null ? ` <small class="muted">≈ ${m(r.value)}</small>` : r.value == null ? ' <small class="muted">нет курса</small>' : '');
+  const maxCat = Math.max(0, ...d.byCategory.map((c) => c.value));
+  const mk = d.marketing.sources.filter((s) => s.spend || s.revenue);
+  const projOpts = d.projects.map((x) => `<option value="${x.id}">№ ${x.id} · ${esc(x.name)}</option>`).join('');
+  const chOpts = Object.values(ME.channels).map((v) => `<option>${esc(v)}</option>`).join('');
+  $('#finBody').innerHTML = `
+    <div class="fun fun--n">
+      ${kpi('Доход', m(d.income), 'оплаты клиентов')}
+      ${kpi('Расходы', m(d.expense), 'фактически потрачено')}
+      ${kpi(d.profit < 0 ? 'Убыток' : 'Прибыль', signed(d.profit), d.income ? 'рентабельность ' + Math.round(d.profit / d.income * 100) + '%' : '')}
+      ${kpi('Подписка в месяц', m(d.mrr), 'проекты на сопровождении')}
+    </div>
+    ${d.unconverted.length ? `<p class="ex__d">Без курса не посчитаны: ${d.unconverted.map((u) => esc(u.amount + ' ' + u.currency)).join(', ')}. Курс доллара и евро задаётся в «Прайсе».</p>` : ''}
+    <div class="fgrid">
+      <section class="fcol"><h3>Доходы · ${m(d.income)}</h3>
+        ${d.payments.length ? `<div class="flist">${d.payments.map((y) => `<div class="frow"><span>${fmtDay(y.paid_on)} · ${y.project ? esc(y.project) : 'без проекта'} · ${esc(ME.payKinds[y.kind] || y.kind)}</span><b>${money(y.amount, y.currency)}${conv(y)}</b><button class="x" type="button" data-delpay="${y.id}" aria-label="Удалить оплату">×</button></div>`).join('')}</div>` : '<p class="muted">Оплат в этом месяце нет. Их удобнее записывать в карточке проекта в «Производстве».</p>'}
+        <details class="fadd"><summary>Записать оплату</summary>
+          <form id="finPayForm" class="form form--flat">
+            <label class="full">Проект<select name="project_id"><option value="">— без проекта —</option>${projOpts}</select></label>
+            <label>Сумма<input name="amount" type="number" min="0" step="1" required></label>
+            <label>Валюта<select name="currency">${curOpts(cur)}</select></label>
+            <label>За что<select name="kind">${kindOpts()}</select></label>
+            <label>Дата<input name="paid_on" type="date" value="${todayStr()}" required></label>
+            <div class="full"><button class="btn btn--sm" type="submit">Записать</button></div>
+          </form></details>
+      </section>
+      <section class="fcol"><h3>Расходы · ${m(d.expense)}</h3>
+        ${d.spend.length ? `<div class="flist">${d.spend.map((s) => `<div class="frow"><span>${fmtDay(s.spent_on)} · ${esc(s.category)}${s.source ? ' · ' + esc(s.source) : ''}${s.note ? ' · ' + esc(s.note) : ''}</span><b>${money(s.amount, s.currency)}${conv(s)}</b><button class="x" type="button" data-delspend="${s.id}" aria-label="Удалить расход">×</button></div>`).join('')}</div>` : '<p class="muted">Расходов в этом месяце нет.</p>'}
+        <details class="fadd"><summary>Записать расход</summary>
+          <form id="finSpendForm" class="form form--flat">
+            <label>Сумма<input name="amount" type="number" min="0" step="0.01" required></label>
+            <label>Валюта<select name="currency">${curOpts(cur)}</select></label>
+            <label>Категория<select name="category">${ME.spendCategories.map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>
+            <label data-src>Канал<select name="source"><option value="">— не указан —</option>${chOpts}</select></label>
+            <label>Дата<input name="spent_on" type="date" value="${todayStr()}" required></label>
+            <label class="full">Что это<input name="note" maxlength="300" placeholder="Реклама в Instagram, дизайнер…"></label>
+            <div class="full"><button class="btn btn--sm" type="submit">Записать</button></div>
+          </form></details>
+        ${d.byCategory.length ? `<h3 class="sub" style="margin-top:6px">По категориям</h3><div class="cats">${d.byCategory.map((c) => meter(c.category, c.value, maxCat, m(c.value))).join('')}</div>` : ''}
+      </section>
+    </div>
+    <h3 class="sub">Окупаемость каналов · ${monthName(d.month)}</h3>
+    ${mk.length ? `<div class="tw"><table class="ftab"><thead><tr><th scope="col">Канал</th><th scope="col">Расход</th><th scope="col">Заявки</th><th scope="col">Цена заявки</th><th scope="col">Договоры</th><th scope="col">Доход</th><th scope="col">Окупаемость</th></tr></thead>
+      <tbody>${mk.map((s) => `<tr><th scope="row">${esc(s.source)}</th><td>${m(s.spend)}</td><td>${s.leads}</td><td>${s.perLead ? m(s.perLead) : '—'}</td><td>${s.contracts}</td><td>${m(s.revenue)}</td><td>${s.payback != null ? '×' + s.payback : '—'}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="muted">Записывайте расходы на рекламу с категорией «Маркетинг» и каналом — здесь появятся цена заявки и окупаемость каждого канала.</p>'}
+    <h3 class="sub">Последние 6 месяцев</h3>
+    <div class="tw"><table class="ftab"><thead><tr><th scope="col">Месяц</th><th scope="col">Доход</th><th scope="col">Расходы</th><th scope="col">Прибыль</th></tr></thead>
+      <tbody>${d.history.slice().reverse().map((h) => `<tr${h.month === d.month ? ' class="on"' : ''}><th scope="row">${monthName(h.month)}</th><td>${m(h.income)}</td><td>${m(h.expense)}</td><td>${signed(h.profit)}</td></tr>`).join('')}</tbody></table></div>`;
+  const sf = $('#finSpendForm');
+  const toggleSrc = () => { sf.querySelector('[data-src]').hidden = sf.elements.category.value !== 'Маркетинг'; };
+  sf.elements.category.onchange = toggleSrc; toggleSrc();
+  renderExpenses({ expenses: d.expenses, monthly: d.monthly });
+}
+$('#finPrev').onclick = () => { const [y, mo] = FIN.month.split('-').map(Number); const d = new Date(Date.UTC(y, mo - 2, 1)); FIN.month = d.toISOString().slice(0, 7); loadFinance().catch((e) => toast(e.message)); };
+$('#finNext').onclick = () => { const [y, mo] = FIN.month.split('-').map(Number); const d = new Date(Date.UTC(y, mo, 1)); FIN.month = d.toISOString().slice(0, 7); loadFinance().catch((e) => toast(e.message)); };
+$('#finBody').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  try {
+    if (e.target.id === 'finPayForm') {
+      FIN.data = await api('/finance/payments', { project_id: f.project_id.value || null, amount: f.amount.value, currency: f.currency.value, kind: f.kind.value, paid_on: f.paid_on.value, month: FIN.month });
+      toast('Оплата записана');
+    } else if (e.target.id === 'finSpendForm') {
+      FIN.data = await api('/finance/spend', { amount: f.amount.value, currency: f.currency.value, category: f.category.value, source: f.source.value, spent_on: f.spent_on.value, note: f.note.value, month: FIN.month });
+      toast('Расход записан');
+    } else return;
+    renderFinance();
+  } catch (err) { toast(err.message); }
+});
+$('#finBody').addEventListener('click', async (e) => {
+  const p = e.target.closest('[data-delpay]'), s = e.target.closest('[data-delspend]');
+  if (!p && !s) return;
+  if (!confirm(p ? 'Удалить эту оплату?' : 'Удалить этот расход?')) return;
+  try { FIN.data = await api(p ? `/finance/payments/${p.dataset.delpay}/delete` : `/finance/spend/${s.dataset.delspend}/delete`, { month: FIN.month }); renderFinance(); }
+  catch (err) { toast(err.message); }
+});
 
 /* ---------- система: модель и расход ---------- */
 function renderSys() {
@@ -1242,9 +1636,14 @@ async function start() {
   try { ME = await api('/me'); } catch { return; }
   $('#login').hidden = true; $('#app').hidden = false;
   await loadLeads().catch((e) => toast(e.message));
+  loadProjects().catch(() => {});
   route();
   clearInterval(start.t);
-  start.t = setInterval(() => { if (!document.hidden && !$('#leads').hidden) loadLeads().catch(() => {}); }, 30000);
+  start.t = setInterval(() => {
+    if (document.hidden) return;
+    if (!$('#leads').hidden) loadLeads().catch(() => {});
+    if (!$('#production').hidden && $('#sheet').hidden) loadProjects().catch(() => {});
+  }, 30000);
   // Диалоги обновляются чаще: видно, кто пишет прямо сейчас
   clearInterval(start.d);
   start.d = setInterval(() => {
@@ -1259,7 +1658,9 @@ function route() {
   if (m) { openTab('leads'); openLead(Number(m[1])); return; }
   const d = h.match(/^dialog-([\w-]{8,40})$/);
   if (d) { DLG.sel = d[1]; openTab('dialogs'); return; }
-  openTab(TABS.includes(h) ? h : 'leads');
+  const pr = h.match(/^project-(\d+)$/);
+  if (pr) { openTab('production'); openProject(Number(pr[1])); return; }
+  openTab(h === 'expenses' ? 'finance' : TABS.includes(h) ? h : 'leads');
 }
 window.addEventListener('hashchange', () => { if (ME) route(); });
 start();

@@ -234,7 +234,7 @@ export function createConsultant({ db, leads, apiKey, model: defaultModel, botcf
           industry: map.industry, size,
           processes: keys.map((k) => PROCESSES[k].ru),
           pains: map.pains || [],
-          chatId: chat.id,
+          chatId: chat.id, vid: chat.vid,
           source: 'consultant',
           quote: q
         });

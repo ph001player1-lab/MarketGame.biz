@@ -8,7 +8,7 @@ import { openDb, getSetting } from '../lib/db.js';
 import { createBot } from '../lib/telegram.js';
 import { createAuth } from '../lib/auth.js';
 import { createLeads, checkOrder } from '../lib/leads.js';
-import { createExpenses, addMonths, localNow, daysBetween } from '../lib/expenses.js';
+import { createExpenses, addMonths, localNow, daysBetween, addDays } from '../lib/expenses.js';
 import { createConsultant, quote } from '../lib/consultant.js';
 import { createBotConfig } from '../lib/botconfig.js';
 import { createUsage } from '../lib/usage.js';
@@ -17,6 +17,10 @@ import { createApp } from '../server.js';
 import { buildEn } from '../scripts/build-en.mjs';
 import { createDialogs } from '../lib/dialogs.js';
 import { createGuard } from '../lib/guard.js';
+import { createMarketing, sourceOf } from '../lib/marketing.js';
+import { createProduction } from '../lib/production.js';
+import { createFinance } from '../lib/finance.js';
+import { applyPrices, DEFAULT_PRICES } from '../lib/catalog.js';
 
 const quiet = { info() {}, warn() {}, error() {} };
 
@@ -866,4 +870,124 @@ test('telegram buttons: only the owner chat can press them, buttons are removed 
   calls.length = 0;
   assert.equal(await bot.notify('x', { buttons: [[{ text: 'Да', data: 'g:ok:1' }]] }), true);
   assert.deepEqual(calls[0].body.reply_markup, { inline_keyboard: [[{ text: 'Да', callback_data: 'g:ok:1' }]] });
+});
+
+
+test('marketing: the first visit sets the source; chats, leads, contracts and money follow it', async () => {
+  applyPrices(DEFAULT_PRICES, { USD: 90, EUR: 100 });
+  try {
+    const { db, bot } = setup();
+    const tz = 'Asia/Bangkok';
+    const mk = createMarketing({ db, timeZone: tz, siteUrl: 'https://marketgame.test', staffUrl: 'https://staff.marketgame.test' });
+    assert.equal(sourceOf({ ref: 'https://www.google.com/' }).source, 'Google');
+    assert.equal(sourceOf({ utm_source: 'ig' }).source, 'Instagram');
+    assert.equal(sourceOf({ ref: 'https://marketgame.test/en/' }, ['marketgame.test']).source, 'Прямые заходы');
+    assert.equal(sourceOf({ ref: 'https://news.example.org/a' }).source, 'news.example.org');
+    const dlg = createDialogs({ db, bot, timeZone: tz, staffUrl: '', log: quiet });
+    for (const [vid, src] of [['visitor-ig0001', { utm_source: 'instagram', utm_campaign: 'instagram-bio' }], ['visitor-go0001', { ref: 'https://google.com/' }], ['visitor-dr0001', {}]]) {
+      dlg.recordEvent('visit', vid);
+      mk.recordVisit(vid, src);
+    }
+    assert.equal(mk.recordVisit('visitor-ig0001', { ref: 'https://google.com/' }), false, 'источник — по первому заходу');
+    const t = new Date().toISOString();
+    db.prepare('insert into chats (id, created_at, updated_at, turns, vid) values (?,?,?,?,?)').run('chat-ig-1', t, t, 3, 'visitor-ig0001');
+    const leads = createLeads({ db, bot, staffUrl: '' });
+    const a = await leads.create({ name: 'A', via: 'Telegram', contact: '@aaaa', chatId: 'chat-ig-1' });            // источник — через разговор
+    await leads.create({ name: 'B', via: 'Telegram', contact: '@bbbb', vid: 'visitor-go0001', source: 'form' });   // через браузер формы
+    const prod = createProduction({ db, timeZone: tz, log: quiet });
+    const pid = prod.ensureFromLead(a);
+    prod.addPayment(pid, { amount: 50000, currency: 'RUB', kind: 'prepay' });
+    createFinance({ db, timeZone: tz }).addSpend({ amount: 10000, currency: 'RUB', category: 'маркетинг и реклама', source: 'Instagram' });
+    const r = mk.report({ days: 7 });
+    assert.deepEqual(r.funnel, { visits: 3, visitors: 3, watched: 0, opens: 0, chats: 1, leads: 2, contracts: 1 });
+    assert.equal(r.currency, 'RUB');
+    assert.deepEqual({ ...r.sources.find((x) => x.source === 'Instagram') },
+      { source: 'Instagram', visitors: 1, chats: 1, leads: 1, contracts: 1, spend: 10000, revenue: 50000, perLead: 10000, payback: 5 });
+    assert.equal(r.sources.find((x) => x.source === 'Google').leads, 1);
+    assert.equal(mk.report({ month: t.slice(0, 7) }).funnel.leads, 2, 'отчёт за календарный месяц');
+    // ссылка с меткой: латиницей, заходы по ней считаются
+    mk.addLink({ source: 'instagram', title: 'Шапка профиля' });
+    assert.equal(mk.links()[0].url, 'https://marketgame.test/?utm_source=instagram&utm_medium=social&utm_campaign=instagram-shapka-profilya');
+    assert.throws(() => mk.addLink({ source: 'myspace', title: 'x' }), /канал/);
+  } finally { applyPrices(DEFAULT_PRICES, {}); }
+});
+
+test('production: «Договор» makes a project once; the old lead stage «Запуск» moves to production', async (t) => {
+  const { dir, db, bot, sent } = setup();
+  const leads = createLeads({ db, bot, staffUrl: '' });
+  const old = await leads.create({ name: 'Старый', via: 'Telegram', contact: '@old_client', processes: ['Продажи', 'Финансы'], quote: { launch: 120000, monthly: 18000, currency: 'RUB' } });
+  db.prepare("update leads set status = 'launch' where id = ?").run(old);   // так было до 9 декабря 2026
+  const cfg = { dataDir: dir, staffUrl: 'https://staff.example', timeZone: 'Asia/Bangkok', sessionSecret: 'x', model: 'm', dailyChats: 20, secureCookies: false };
+  const app = createApp({ cfg, db, bot, log: quiet });
+  assert.equal(db.prepare('select status from leads where id = ?').get(old).status, 'contract');
+  const moved = app.production.list()[0];
+  assert.equal(moved.stage, 'launch');
+  assert.equal(moved.launch, 120000);
+  assert.deepEqual(moved.processes.map((x) => x.name), ['Продажи', 'Финансы']);
+
+  const server = http.createServer(app.handle).listen(0);
+  t.after(() => server.close());
+  const port = server.address().port, staff = 'staff.marketgame.test';
+  await request(port, { method: 'POST', host: staff, path: '/api/portal/login/code', body: {} });
+  const code = sent.at(-1).match(/<b>(\d{6})<\/b>/)[1];
+  let r = await request(port, { method: 'POST', host: staff, path: '/api/portal/login', body: { code } });
+  const ck = r.headers['set-cookie'][0].split(';')[0];
+  const post = (path, body) => request(port, { method: 'POST', host: staff, path: '/api/portal' + path, cookie: ck, body });
+  r = await request(port, { host: staff, path: '/api/portal/me', cookie: ck });
+  assert.ok(!r.json.statuses.some(([k]) => k === 'launch'), 'в заявках нет «Запуска»');
+  assert.deepEqual(r.json.pstages.map(([k]) => k), ['start', 'build', 'test', 'launch', 'support', 'stopped']);
+
+  const id = await leads.create({ name: 'Новый', via: 'WhatsApp', contact: '+7 900 000 00 01' });
+  r = await post(`/leads/${id}/status`, { status: 'contract' });
+  const pid = r.json.lead.project_id;
+  assert.ok(pid > 0);
+  await post(`/leads/${id}/status`, { status: 'contract' });
+  assert.equal(db.prepare('select count(*) as n from projects where lead_id = ?').get(id).n, 1, 'проект не дублируется');
+  r = await post(`/projects/${pid}/stage`, { stage: 'stopped' });
+  assert.equal(r.status, 400);
+  r = await post(`/projects/${pid}/stage`, { stage: 'build' });
+  assert.equal(r.json.project.stage, 'build');
+  r = await post(`/projects/${pid}/process`, { add: 'Продажи' });
+  r = await post(`/projects/${pid}/process`, { index: 0, done: true });
+  assert.equal(r.json.project.processes[0].done, true);
+  r = await post(`/projects/${pid}/payments`, { amount: 30000, currency: 'RUB', kind: 'prepay' });
+  assert.equal(r.json.project.payments.length, 1);
+  assert.deepEqual(r.json.project.paid, [{ currency: 'RUB', sum: 30000 }]);
+  r = await post(`/projects/${pid}`, { due_on: '2026-12-31', monthly: 15000 });
+  assert.equal(r.json.project.due_on, '2026-12-31');
+  assert.equal(r.json.project.monthly, 15000);
+  assert.ok(r.json.project.notes.some((n) => /Оплата: Предоплата/.test(n.text)));
+  r = await request(port, { host: staff, path: '/api/portal/projects', cookie: ck });
+  assert.equal(r.json.projects.length, 2);
+});
+
+test('finance: month totals in one currency, paid recurring expenses are logged, a currency without a rate is kept apart', async () => {
+  applyPrices(DEFAULT_PRICES, { USD: 90, EUR: 100 });
+  try {
+    const { db, bot } = setup();
+    const tz = 'Asia/Bangkok';
+    const today = localNow(tz).date, ym = today.slice(0, 7);
+    const fin = createFinance({ db, timeZone: tz });
+    const prod = createProduction({ db, timeZone: tz, log: quiet });
+    const exp = createExpenses({ db, bot, timeZone: tz, staffUrl: '' });
+    prod.addPayment(null, { amount: 100, currency: 'USD', kind: 'other', paid_on: `${ym}-01` });   // 9 000 ₽
+    fin.addSpend({ amount: 1000, currency: 'RUB', category: 'ИИ', spent_on: `${ym}-01` });
+    fin.addSpend({ amount: 500, currency: 'THB', category: 'Другое', spent_on: `${ym}-01` });     // курса нет
+    const id = exp.create({ category: 'Сервер', vendor: 'OVH', item: 'VPS', amount: 10, currency: 'EUR', period: 'monthly', nextPayment: addDays(today, 3) });
+    assert.ok(exp.markPaid(id));                                                                   // 1 000 ₽ сегодня
+    const m = fin.month(ym);
+    assert.equal(m.currency, 'RUB');
+    assert.equal(m.income, 9000);
+    assert.equal(m.expense, 2000);
+    assert.equal(m.profit, 7000);
+    assert.deepEqual(m.unconverted, [{ currency: 'THB', amount: 500 }]);
+    assert.equal(m.spend.find((x) => x.expense_id === id).note, 'OVH · VPS');
+    assert.equal(m.history.length, 6);
+    // автопродление: пропущенные списания тоже записываются в расходы
+    const id2 = exp.create({ category: 'Домен', vendor: 'Reg', item: 'marketgame.biz', amount: 2, currency: 'USD', period: 'monthly', nextPayment: addDays(today, -40), autoRenew: true });
+    await exp.tick();
+    assert.equal(db.prepare('select count(*) as n from spend where expense_id = ?').get(id2).n, 2);
+    assert.ok(fin.deleteSpend(m.spend[0].id));
+    assert.throws(() => fin.addSpend({ amount: 0, currency: 'RUB', category: 'ИИ' }), /сумму/);
+  } finally { applyPrices(DEFAULT_PRICES, {}); }
 });

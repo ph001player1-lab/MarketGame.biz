@@ -112,6 +112,66 @@ create table if not exists guard_blocks (
 );
 create index if not exists guard_blocks_kv on guard_blocks (kind, value);
 create table if not exists guard_trust (vid text primary key, created_at text not null);
+-- маркетинг: откуда пришёл браузер в первый раз (метки ссылки или сайт, с которого перешли)
+create table if not exists visitors (
+  vid text primary key,
+  first_at text not null,
+  day text not null,          -- местный день первого захода
+  source text not null,       -- понятное имя: Google, Instagram, Прямые заходы, своя метка
+  medium text, campaign text, ref text, landing text
+);
+-- ссылки с метками, которые владелец раздаёт по каналам
+create table if not exists mlinks (
+  id integer primary key autoincrement,
+  created_at text not null,
+  title text not null,
+  source text not null, medium text, campaign text not null,
+  url text not null,
+  active integer not null default 1
+);
+-- производство: проект появляется, когда заявка доходит до «Договора»
+create table if not exists projects (
+  id integer primary key autoincrement,
+  lead_id integer unique,
+  created_at text not null,
+  updated_at text not null,
+  name text not null,
+  stage text not null default 'start',
+  processes text not null default '[]',   -- [{name, done}]
+  launch real, monthly real, currency text,
+  due_on text,
+  stop_reason text
+);
+create table if not exists project_notes (
+  id integer primary key autoincrement,
+  project_id integer not null,
+  created_at text not null,
+  text text not null
+);
+-- финансы: оплаты клиентов и фактические расходы (разовые и списания регулярных)
+create table if not exists payments (
+  id integer primary key autoincrement,
+  project_id integer,
+  created_at text not null,
+  paid_on text not null,
+  amount real not null,
+  currency text not null,
+  kind text not null default 'other',     -- prepay, launch, monthly, other
+  note text
+);
+create index if not exists payments_day on payments (paid_on);
+create table if not exists spend (
+  id integer primary key autoincrement,
+  created_at text not null,
+  spent_on text not null,
+  amount real not null,
+  currency text not null,
+  category text not null,
+  source text,                -- для маркетинга: канал, на который потрачено
+  note text,
+  expense_id integer          -- списание регулярного расхода
+);
+create index if not exists spend_day on spend (spent_on);
 create table if not exists reminders_sent (
   expense_id integer not null,
   due_date text not null,
@@ -131,7 +191,8 @@ export function openDb(dataDir) {
   const cols = [['leads', 'quote', 'text'], ['leads', 'lost_reason', 'text'],
     ['chats', 'summary_title', 'text'], ['chats', 'summary', 'text'], ['chats', 'outcome', 'text'],
     ['chats', 'summary_turns', 'integer'], ['chats', 'human_until', 'integer'], ['chats', 'notified_at', 'integer'],
-    ['chats', 'style', 'text'], ['chats', 'vid', 'text'], ['chats', 'guard', 'text'], ['chats', 'offtopic', 'integer']];
+    ['chats', 'style', 'text'], ['chats', 'vid', 'text'], ['chats', 'guard', 'text'], ['chats', 'offtopic', 'integer'],
+    ['leads', 'vid', 'text'], ['expenses', 'source', 'text']];
   for (const [table, col, type] of cols) {
     if (!has(table, col)) db.exec(`alter table ${table} add column ${col} ${type}`);
   }

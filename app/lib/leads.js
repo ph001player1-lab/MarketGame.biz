@@ -11,9 +11,10 @@ export const STATUSES = [
   ['audit', 'Аудит'],
   ['mockup', 'Макет'],
   ['contract', 'Договор'],
-  ['launch', 'Запуск'],
   ['lost', 'Отказ']
 ];
+// Продажа заканчивается «Договором»: дальше заявка становится проектом в «Производстве»
+// (lib/production.js). Этап «Запуск» был здесь до 9 декабря 2026 и переехал туда.
 const STATUS_KEYS = STATUSES.map((s) => s[0]);
 // Отказ — только с причиной (как в рабочем портале проката)
 export const LOST_REASONS = ['Дорого', 'Не сейчас', 'Не отвечает', 'Сделает сам', 'Другое'];
@@ -71,15 +72,16 @@ export function createLeads({ db, bot, staffUrl }) {
       recommendation: clean(input.recommendation, 300),
       chat_id: input.chatId || null,
       source: input.source === 'form' ? 'form' : 'consultant',
-      quote: input.quote && Number.isFinite(input.quote.launch) ? input.quote : null
+      quote: input.quote && Number.isFinite(input.quote.launch) ? input.quote : null,
+      vid: /^[A-Za-z0-9_-]{8,40}$/.test(String(input.vid || '')) ? String(input.vid) : null
     };
     if (!lead.name || !lead.contact) throw new Error('name and contact are required');
     const t = now();
     const r = db.prepare(`insert into leads (created_at, updated_at, chat_id, name, via, contact, comment, industry, size,
-      processes, pains, recommendation, source, quote) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      processes, pains, recommendation, source, quote, vid) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
       t, t, lead.chat_id, lead.name, lead.via, lead.contact, lead.comment, lead.industry, lead.size,
       JSON.stringify(lead.processes), JSON.stringify(lead.pains), lead.recommendation, lead.source,
-      lead.quote ? JSON.stringify(lead.quote) : null);
+      lead.quote ? JSON.stringify(lead.quote) : null, lead.vid);
     const id = Number(r.lastInsertRowid);
     if (lead.chat_id) db.prepare('update chats set lead_id = ? where id = ?').run(id, lead.chat_id);
 

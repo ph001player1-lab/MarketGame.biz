@@ -49,8 +49,11 @@ const utm={};
 /* Учёт для портала: случайный номер браузера, без IP и куки */
 let vid='';
 try{vid=localStorage.getItem('mg_vid')||'';if(!vid){vid=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('mg_vid',vid);}}catch{vid=Math.random().toString(36).slice(2)+Date.now().toString(36);}
-const track=(kind)=>{fetch('/api/event',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind,vid})}).catch(()=>{});};
-track('visit');
+const track=(kind,extra)=>{fetch('/api/event',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind,vid,...extra})}).catch(()=>{});};
+try{new URLSearchParams(location.search).forEach((v,k)=>{if(/^utm_|^ref$/.test(k))utm[k]=v.slice(0,80);});}catch{}
+/* Маркетинг: откуда пришёл посетитель — метки ссылки или сайт, с которого перешли (только адрес сайта, без личных данных) */
+let refHost='';try{refHost=document.referrer?new URL(document.referrer).origin:'';}catch{}
+track('visit',{src:{utm_source:utm.utm_source||utm.ref||'',utm_medium:utm.utm_medium||'',utm_campaign:utm.utm_campaign||'',ref:refHost,page:location.pathname.slice(0,120)}});
 /* Ответы владельца, если он взял разговор на себя */
 let ownerAfter=0,ownerNoted=false,heldNoted=false;
 async function pollOwner(){
@@ -62,7 +65,6 @@ async function pollOwner(){
   }catch{}
 }
 setInterval(pollOwner,4000);
-try{new URLSearchParams(location.search).forEach((v,k)=>{if(/^utm_|^ref$/.test(k))utm[k]=v.slice(0,80);});}catch{}
 
 function addMsg(who,html){const d=document.createElement('div');d.className='msg msg--'+who;d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight;return d;}
 function typing(){const el=document.createElement('div');el.className='msg msg--bot msg--typing';el.textContent=t('печатает…','typing…');log.appendChild(el);log.scrollTop=log.scrollHeight;return el;}

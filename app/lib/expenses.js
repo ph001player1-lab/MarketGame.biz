@@ -23,6 +23,15 @@ export function localNow(timeZone, at = new Date()) {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
 }
 
+/** Начало местного дня day (YYYY-MM-DD) в часовом поясе владельца, как ISO-время UTC. */
+export function startOfDayIso(day, timeZone) {
+  const noon = Date.parse(`${day}T12:00:00Z`);
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit',
+    day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(noon)).map((x) => [x.type, x.value]));
+  const offset = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - noon;
+  return new Date(Date.parse(`${day}T00:00:00Z`) - offset).toISOString();
+}
+
 export function addDays(date, days) {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -70,7 +79,8 @@ function normalize(input, base = {}) {
     next_payment: input.nextPayment ?? input.next_payment ?? base.next_payment ?? null,
     auto_renew: input.autoRenew ?? input.auto_renew ?? base.auto_renew ?? true,
     remind_days: input.remindDaysBefore ?? input.remind_days ?? base.remind_days ?? [3, 1],
-    notes: clean(input.notes ?? base.notes, 1000)
+    notes: clean(input.notes ?? base.notes, 1000),
+    source: clean(input.source ?? base.source, 60) || null   // канал, если это маркетинг (для окупаемости в «Финансах»)
   };
   if (!e.category || !e.vendor || !e.item) throw new Error('category, vendor and item are required');
   if (!(e.period in PERIODS)) throw new Error('bad period');
@@ -96,8 +106,8 @@ export function createExpenses({ db, bot, timeZone, staffUrl, log = console }) {
   function create(input) {
     const e = normalize(input);
     const r = db.prepare(`insert into expenses (category, vendor, item, period, amount, currency, started_on, next_payment,
-      auto_renew, remind_days, notes) values (?,?,?,?,?,?,?,?,?,?,?)`).run(e.category, e.vendor, e.item, e.period,
-      e.amount, e.currency, e.started_on, e.next_payment, e.auto_renew, JSON.stringify(e.remind_days), e.notes);
+      auto_renew, remind_days, notes, source) values (?,?,?,?,?,?,?,?,?,?,?,?)`).run(e.category, e.vendor, e.item, e.period,
+      e.amount, e.currency, e.started_on, e.next_payment, e.auto_renew, JSON.stringify(e.remind_days), e.notes, e.source);
     return Number(r.lastInsertRowid);
   }
 
@@ -106,8 +116,8 @@ export function createExpenses({ db, bot, timeZone, staffUrl, log = console }) {
     if (!base) return false;
     const e = normalize(input, { ...base, remind_days: parseJson(base.remind_days, [3, 1]) });
     db.prepare(`update expenses set category=?, vendor=?, item=?, period=?, amount=?, currency=?, started_on=?, next_payment=?,
-      auto_renew=?, remind_days=?, notes=? where id=?`).run(e.category, e.vendor, e.item, e.period, e.amount, e.currency,
-      e.started_on, e.next_payment, e.auto_renew, JSON.stringify(e.remind_days), e.notes, id);
+      auto_renew=?, remind_days=?, notes=?, source=? where id=?`).run(e.category, e.vendor, e.item, e.period, e.amount, e.currency,
+      e.started_on, e.next_payment, e.auto_renew, JSON.stringify(e.remind_days), e.notes, e.source, id);
     return true;
   }
 
@@ -116,10 +126,19 @@ export function createExpenses({ db, bot, timeZone, staffUrl, log = console }) {
     return db.prepare('update expenses set active = 0 where id = ?').run(id).changes > 0;
   }
 
-  /** Оплачено: дата следующего платежа переезжает на период вперёд. */
+  // Каждая оплата регулярного расхода записывается в фактические расходы («Финансы»)
+  function logSpend(e, day) {
+    if (e.amount == null || !(e.amount > 0)) return;
+    const cat = /^\s*маркет/i.test(e.category) ? 'Маркетинг' : e.category;
+    db.prepare('insert into spend (created_at, spent_on, amount, currency, category, source, note, expense_id) values (?,?,?,?,?,?,?,?)')
+      .run(now(), day, e.amount, e.currency || 'USD', cat, cat === 'Маркетинг' ? e.source || null : null, `${e.vendor} · ${e.item}`, e.id);
+  }
+
+  /** Оплачено: расход записывается в «Финансы» сегодняшним днём, дата следующего платежа переезжает на период вперёд. */
   function markPaid(id) {
     const e = one(id);
     if (!e || !e.active || !e.next_payment) return false;
+    logSpend(e, localNow(timeZone).date);
     const months = PERIODS[e.period];
     if (!months) { db.prepare('update expenses set next_payment = null where id = ?').run(id); return true; }
     const anchor = e.started_on ? Number(e.started_on.slice(8, 10)) : undefined;
@@ -159,7 +178,8 @@ export function createExpenses({ db, bot, timeZone, staffUrl, log = console }) {
       if (e.next_payment < today && e.auto_renew && PERIODS[e.period]) {
         let next = e.next_payment;
         const anchor = e.started_on ? Number(e.started_on.slice(8, 10)) : undefined;
-        while (next < today) next = addMonths(next, PERIODS[e.period], anchor);
+        // автопродление: списание было в день оплаты — записываем его в «Финансы»
+        while (next < today) { logSpend(e, next); next = addMonths(next, PERIODS[e.period], anchor); }
         db.prepare('update expenses set next_payment = ? where id = ?').run(next, e.id);
         e.next_payment = next;
       }
@@ -177,7 +197,7 @@ export function createExpenses({ db, bot, timeZone, staffUrl, log = console }) {
         escapeHtml(e.item),
         `${money(e.amount, e.currency)} · ${humanDate(e.next_payment)}`,
         e.auto_renew ? 'Автопродление включено — проверьте, что на карте есть деньги.' : 'Автопродления нет — оплатите вручную.',
-        `Расходы: ${staffUrl}/#expenses`
+        `Финансы: ${staffUrl}/#finance`
       ].join('\n');
       const ok = await bot.notify(text);
       if (!ok) continue;

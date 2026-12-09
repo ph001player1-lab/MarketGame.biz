@@ -25,6 +25,9 @@ import { createSetup } from './lib/setup.js';
 import { createDialogs } from './lib/dialogs.js';
 import { createGuard } from './lib/guard.js';
 import { createMetrics } from './lib/metrics.js';
+import { createMarketing } from './lib/marketing.js';
+import { createProduction } from './lib/production.js';
+import { createFinance } from './lib/finance.js';
 
 const SITE_DIR = path.join(ROOT, 'site');
 const PORTAL_DIR = path.join(ROOT, 'portal');
@@ -63,6 +66,10 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
   const dialogs = createDialogs({
     db, bot, timeZone: cfg.timeZone, staffUrl: cfg.staffUrl, apiKey: process.env.ANTHROPIC_API_KEY, client: summaryClient, usage, log
   });
+  // воронка бизнеса: маркетинг (откуда заходят) → диалоги → заявки → производство (проекты) → финансы
+  const marketing = createMarketing({ db, timeZone: cfg.timeZone, siteUrl: cfg.siteUrl, staffUrl: cfg.staffUrl });
+  const production = createProduction({ db, timeZone: cfg.timeZone, log });
+  const finance = createFinance({ db, timeZone: cfg.timeZone });
 
   const metrics = createMetrics({
     db, dataDir: cfg.dataDir || os.tmpdir(), repoDir: path.join(ROOT, '..'), siteUrl: cfg.siteUrl, staffUrl: cfg.staffUrl,
@@ -114,8 +121,9 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
     if (url.pathname === '/api/event' && req.method === 'POST') {
       if (!sameOrigin(req)) throw new HttpError(403, 'origin');
       if (!eventLimit(ip)) return send(res, 200, { ok: true });
-      const body = await readJson(req, 1024);
+      const body = await readJson(req, 2048);
       dialogs.recordEvent(body.kind, body.vid);
+      if (body.kind === 'visit' && body.src && typeof body.src === 'object') marketing.recordVisit(body.vid, body.src);
       return send(res, 200, { ok: true });
     }
     if (!['/api/chat', '/api/lead', '/api/style'].includes(url.pathname)) throw new HttpError(404, 'not_found');
@@ -154,7 +162,7 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
           name: body.name, via: body.via, contact: body.contact, comment: body.comment, size: body.size,
           processes: keys.map((k) => PROCESSES[k].ru), quote: keys.length ? quote(keys) : null,
           chatId: typeof body.chatId === 'string' ? body.chatId.slice(0, 40) : null,
-          source: 'form'
+          source: 'form', vid: guard.cleanVid(body.vid)
         });
         return send(res, 200, { ok: true, leadId: id });
       } catch (err) {
@@ -203,7 +211,8 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
         owner: getSetting(db, 'owner_name') || 'Владелец',
         botLinked: bot.linked(), ai: consultant.enabled(), model: botcfg.model(), modelName: MODELS[botcfg.model()]?.name,
         models: Object.fromEntries(Object.entries(MODELS).map(([k, v]) => [k, v.name])),
-        statuses: STATUSES, lostReasons: LOST_REASONS, processes: PROCESSES
+        statuses: STATUSES, lostReasons: LOST_REASONS, processes: PROCESSES,
+        pstages: production.stages, payKinds: production.payKinds, spendCategories: finance.categories, channels: marketing.channels
       });
     }
     if (p === '/leads' && req.method === 'GET') return send(res, 200, { leads: leads.all() });
@@ -212,6 +221,7 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
     if (m && req.method === 'GET') {
       const lead = leads.one(Number(m[1]));
       if (!lead) throw new HttpError(404, 'not_found');
+      lead.project_id = production.idByLead(lead.id);
       return send(res, 200, { lead });
     }
     m = p.match(/^\/leads\/(\d+)\/(status|notes)$/);
@@ -224,7 +234,11 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
         if (err instanceof HttpError) throw err;
         throw new HttpError(400, 'bad_request', err.message);
       }
-      return send(res, 200, { lead: leads.one(Number(m[1])) });
+      // договор подписан — заявка становится проектом в «Производстве»
+      if (m[2] === 'status' && body.status === 'contract') production.ensureFromLead(Number(m[1]));
+      const lead = leads.one(Number(m[1]));
+      lead.project_id = production.idByLead(lead.id);
+      return send(res, 200, { lead });
     }
 
     if (p === '/dialogs' && req.method === 'GET') {
@@ -299,6 +313,66 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
       return send(res, 200, botView());
     }
 
+    /* ---------- маркетинг ---------- */
+    if (p === '/marketing' && req.method === 'GET') return send(res, 200, marketing.report({ days: url.searchParams.get('days') }));
+    if (p === '/marketing/links' && req.method === 'POST') {
+      const body = await readJson(req, 2048);
+      marketing.addLink(body);
+      return send(res, 200, marketing.report({ days: body.days }));
+    }
+    m = p.match(/^\/marketing\/links\/(\d+)\/archive$/);
+    if (m && req.method === 'POST') {
+      const body = await readJson(req, 512);
+      if (!marketing.archiveLink(Number(m[1]))) throw new HttpError(404, 'not_found');
+      return send(res, 200, marketing.report({ days: body.days }));
+    }
+
+    /* ---------- производство ---------- */
+    if (p === '/projects' && req.method === 'GET') return send(res, 200, { projects: production.list() });
+    m = p.match(/^\/projects\/(\d+)(?:\/(stage|notes|process|payments))?$/);
+    if (m) {
+      const id = Number(m[1]);
+      if (req.method === 'GET' && !m[2]) {
+        const project = production.one(id);
+        if (!project) throw new HttpError(404, 'not_found');
+        return send(res, 200, { project });
+      }
+      if (req.method === 'POST') {
+        const body = await readJson(req, 4096);
+        if (!m[2]) production.update(id, body);
+        else if (m[2] === 'stage') production.setStage(id, body.stage, body.reason);
+        else if (m[2] === 'notes') production.addNote(id, body.text);
+        else if (m[2] === 'process') production.processes(id, body);
+        else production.addPayment(id, body);
+        return send(res, 200, { project: production.one(id) });
+      }
+    }
+
+    /* ---------- финансы: месяц, разовые расходы, оплаты ---------- */
+    const financeView = (month) => {
+      const fm = finance.month(month);
+      return { ...fm, marketing: marketing.report({ month: fm.month }), expenses: expenses.list(), monthly: expenses.monthlyTotals(),
+        projects: production.list().filter((x) => x.stage !== 'stopped').map((x) => ({ id: x.id, name: x.name, currency: x.currency })) };
+    };
+    if (p === '/finance' && req.method === 'GET') return send(res, 200, financeView(url.searchParams.get('month')));
+    if (p === '/finance/spend' && req.method === 'POST') {
+      const body = await readJson(req, 2048);
+      finance.addSpend(body);
+      return send(res, 200, financeView(body.month));
+    }
+    if (p === '/finance/payments' && req.method === 'POST') {
+      const body = await readJson(req, 2048);
+      production.addPayment(body.project_id ? Number(body.project_id) : null, body);
+      return send(res, 200, financeView(body.month));
+    }
+    m = p.match(/^\/finance\/(spend|payments)\/(\d+)\/delete$/);
+    if (m && req.method === 'POST') {
+      const body = await readJson(req, 512);
+      const ok = m[1] === 'spend' ? finance.deleteSpend(Number(m[2])) : finance.deletePayment(Number(m[2]));
+      if (!ok) throw new HttpError(404, 'not_found');
+      return send(res, 200, financeView(body.month));
+    }
+
     if (p === '/expenses' && req.method === 'GET') {
       return send(res, 200, { expenses: expenses.list(), monthly: expenses.monthlyTotals(), timeZone: cfg.timeZone });
     }
@@ -355,7 +429,7 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
     }
   }
 
-  return { handle, auth, leads, expenses, consultant, dialogs, botcfg, usage, metrics, guard };
+  return { handle, auth, leads, expenses, consultant, dialogs, botcfg, usage, metrics, guard, marketing, production, finance };
 }
 
 async function main() {
