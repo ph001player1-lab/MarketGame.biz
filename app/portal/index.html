@@ -71,7 +71,7 @@ label{display:grid;gap:4px;font-weight:700;font-size:13.5px;color:var(--mute)}
 .tab{flex:none;border:0;background:transparent;padding:8px 12px;border-radius:9px;font-weight:800;cursor:pointer;color:var(--mute);display:inline-flex;gap:6px;align-items:center}
 .tab[aria-selected=true]{background:var(--ink);color:var(--bg)}
 .badge{background:var(--btn);color:#fff;border-radius:10px;padding:0 7px;font-size:12.5px;line-height:19px}
-main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe-area-inset-right,0px));max-width:1500px;margin-inline:auto}
+main{padding:16px max(16px,env(safe-area-inset-left,0px)) 40px max(16px,env(safe-area-inset-right,0px));max-width:1500px;margin-inline:auto;overflow-x:clip}
 .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .bar h2{font-family:Unbounded,Manrope,sans-serif;font-size:20px;margin:0 auto 0 0}
 .seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
@@ -331,7 +331,10 @@ label.grule{display:flex;gap:9px;align-items:center;flex-wrap:wrap;font-weight:6
 .sp i{display:block;font-style:normal;color:var(--mute);font-size:12.5px}
 .bars{display:flex;align-items:flex-end;gap:2px;height:70px;margin:6px 0 2px}
 .bars span{flex:1;background:color-mix(in oklab,var(--blue) 70%,transparent);border-radius:3px 3px 0 0;min-height:2px}
+/* широкая таблица листается вбок внутри себя, а не раздвигает страницу */
+.hscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
 .tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl td{white-space:nowrap}
 .tbl th,.tbl td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
 .tbl th{color:var(--mute);font-size:12.5px;text-transform:uppercase;letter-spacing:.04em}
 .tbl td.n{text-align:right;font-variant-numeric:tabular-nums}
@@ -1453,9 +1456,9 @@ async function loadAi() {
     </div>
     <small class="ex__d">По дням, последние 30 дней</small>
     <div class="bars" role="img" aria-label="Расход по дням">${u.days.map((x) => `<span style="height:${Math.max(2, Math.round(x.cost / max * 100))}%" title="${x.day}: ${usd(x.cost)}"></span>`).join('')}</div>
-    ${u.byModel.length ? `<table class="tbl" style="margin-top:10px"><thead><tr><th>Модель</th><th>На что</th><th class="n">Запросов</th><th class="n">Токены вход / ответ</th><th class="n">Расход</th></tr></thead><tbody>
+    ${u.byModel.length ? `<div class="hscroll" style="margin-top:10px"><table class="tbl"><thead><tr><th>Модель</th><th>На что</th><th class="n">Запросов</th><th class="n">Токены вход / ответ</th><th class="n">Расход</th></tr></thead><tbody>
       ${u.byModel.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(PURPOSE[r.purpose] || r.purpose)}</td><td class="n">${r.calls}</td><td class="n">${Number(r.input).toLocaleString('ru-RU')} / ${Number(r.output).toLocaleString('ru-RU')}</td><td class="n">${usd(r.cost)}</td></tr>`).join('')}
-    </tbody></table><p class="ex__d" style="margin:6px 0 0">Таблица — за этот месяц.</p>` : '<p class="ex__d">В этом месяце запросов к Claude ещё не было.</p>'}
+    </tbody></table></div><p class="ex__d" style="margin:6px 0 0">Таблица — за этот месяц.</p>` : '<p class="ex__d">В этом месяце запросов к Claude ещё не было.</p>'}
     <p class="ex__d" style="margin:8px 0 0">Считаем по токенам из ответов API и ценам Anthropic в долларах. Точный счёт — в консоли Anthropic, раздел Billing.</p>`;
 }
 $('#models').onclick = async (e) => {
