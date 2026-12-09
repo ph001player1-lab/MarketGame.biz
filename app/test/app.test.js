@@ -645,6 +645,7 @@ test('dialogs: funnel, statuses, owner takes over, visitor sees the reply, bot r
   const at19 = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 12, 30));
   assert.equal(await app.dialogs.digest(at19), true);
   assert.match(sent.at(-1), /Итог дня на сайте/);
-  assert.match(sent.at(-1), /ушёл на вопросе о цене \(1\)/);
+  assert.match(sent.at(-1), /• ушёл на вопросе о цене \(1\)/);
+  assert.match(sent.at(-1), /\nЗашли на сайт: <b>\d+<\/b>\nОткрыли чат: <b>\d+<\/b>\n/);   // every figure on its own line
   assert.equal(await app.dialogs.digest(at19), false);
 });

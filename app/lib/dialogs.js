@@ -196,14 +196,22 @@ export function createDialogs({ db, bot, timeZone, staffUrl, apiKey, client: inj
     const reasons = {};
     for (const d of dialogs) if (!d.lead_id && d.outcome) reasons[d.outcome] = (reasons[d.outcome] || 0) + 1;
     const top = Object.entries(reasons).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${escapeHtml(k)} (${v})`);
+    // every figure on its own line, grouped: visitors, conversations, how they ended
     const lines = [
       '<b>Итог дня на сайте</b>',
-      `Зашли на сайт: ${funnel.visits} · открыли чат: ${funnel.opens}`,
-      `Разговоров: ${funnel.started} · схема собрана: ${funnel.mapped} · заявок: ${funnel.leads}`,
-      `Брошены: ${counts.abandoned} · без заявки: ${counts.none}`
+      '',
+      `Зашли на сайт: <b>${funnel.visits}</b>`,
+      `Открыли чат: <b>${funnel.opens}</b>`,
+      '',
+      `Разговоров: <b>${funnel.started}</b>`,
+      `Схема собрана: <b>${funnel.mapped}</b>`,
+      `Заявок: <b>${funnel.leads}</b>`,
+      '',
+      `Брошены: <b>${counts.abandoned}</b>`,
+      `Без заявки: <b>${counts.none}</b>`
     ];
-    if (top.length) lines.push(`Частые причины: ${top.join(', ')}`);
-    lines.push(`Открыть: ${staffUrl}/#dialogs`);
+    if (top.length) lines.push('', 'Частые причины:', ...top.map((x) => `• ${x}`));
+    lines.push('', `Открыть: ${staffUrl}/#dialogs`);
     await bot.notify(lines.join('\n'));
     return true;
   }
