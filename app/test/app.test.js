@@ -15,6 +15,7 @@ import { createUsage } from '../lib/usage.js';
 import { createMetrics, parseNetDev } from '../lib/metrics.js';
 import { createApp } from '../server.js';
 import { buildEn } from '../scripts/build-en.mjs';
+import { createDialogs } from '../lib/dialogs.js';
 
 const quiet = { info() {}, warn() {}, error() {} };
 
@@ -648,4 +649,18 @@ test('dialogs: funnel, statuses, owner takes over, visitor sees the reply, bot r
   assert.match(sent.at(-1), /• ушёл на вопросе о цене \(1\)/);
   assert.match(sent.at(-1), /\nЗашли на сайт: <b>\d+<\/b>\nОткрыли чат: <b>\d+<\/b>\n/);   // every figure on its own line
   assert.equal(await app.dialogs.digest(at19), false);
+});
+
+test('dialogs: a lead sent from the order form inside a chat is counted once', async () => {
+  const { db, bot } = setup();
+  const leads = createLeads({ db, bot, staffUrl: '' });
+  const dialogs = createDialogs({ db, bot, timeZone: 'Asia/Bangkok', staffUrl: '', log: quiet });
+  const t = new Date().toISOString();
+  db.prepare('insert into chats (id, created_at, updated_at, turns) values (?, ?, ?, ?)').run('chat-a', t, t, 4);
+  await leads.create({ name: 'A', via: 'Telegram', contact: '@a', source: 'form', chatId: 'chat-a' });   // the form inside a chat
+  await leads.create({ name: 'B', via: 'Телефон', contact: '+100', source: 'form' });                   // the form before any chat
+  const l = dialogs.list({ days: 1 });
+  assert.equal(leads.all().length, 2);
+  assert.equal(l.counts.lead, 1);   // one conversation ended in a lead
+  assert.equal(l.funnel.leads, 2);  // and the day has two leads, as in the leads tab
 });

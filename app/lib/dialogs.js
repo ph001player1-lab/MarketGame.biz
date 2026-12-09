@@ -97,7 +97,8 @@ export function createDialogs({ db, bot, timeZone, staffUrl, apiKey, client: inj
     // the opening city film: watched to the end, and pressed «watch again»
     const watched = db.prepare("select count(distinct vid) as n from visits where kind = 'city_end' and day >= ?").get(fromDay).n;
     const replays = db.prepare("select count(distinct vid) as n from visits where kind = 'replay' and day >= ?").get(fromDay).n;
-    const formLeads = db.prepare("select count(*) as n from leads where source = 'form' and created_at >= ?").get(from).n;
+    // leads come from the leads table itself: a form sent from inside a chat is one lead, not two
+    const leadsMade = db.prepare('select count(*) as n from leads where created_at >= ?').get(from).n;
     const funnel = {
       visits,
       watched,
@@ -105,7 +106,7 @@ export function createDialogs({ db, bot, timeZone, staffUrl, apiKey, client: inj
       opens,
       started: dialogs.filter((x) => x.turns > 0).length,
       mapped: dialogs.filter((x) => x.hasMap).length,
-      leads: dialogs.filter((x) => x.lead_id).length + formLeads
+      leads: leadsMade
     };
     return { days: d, funnel, counts, dialogs, statuses: STATUS };
   }
