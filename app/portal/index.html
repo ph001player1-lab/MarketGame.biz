@@ -56,6 +56,18 @@ label{display:grid;gap:4px;font-weight:700;font-size:13.5px;color:var(--mute)}
 .top{position:sticky;top:0;z-index:5;background:color-mix(in oklab,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
   display:flex;align-items:center;gap:14px;padding:10px max(16px,env(safe-area-inset-left,0px)) 10px max(16px,env(safe-area-inset-right,0px));flex-wrap:wrap}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1}
+/* шапка справа: язык, обновить, выйти — как в приложении */
+.tops{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
+.langsw{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px}
+.langsw button{border:0;background:none;color:var(--mute);font:inherit;font-weight:800;font-size:13.5px;min-width:42px;min-height:34px;padding:0 10px;border-radius:999px;cursor:pointer}
+.langsw button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.icbtn{width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;cursor:pointer;padding:0}
+.icbtn:hover{border-color:var(--mute)}
+.icbtn svg{width:20px;height:20px}
+.icbtn.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.login__box{position:relative}
+.login__box .langsw{position:absolute;top:16px;right:16px}
 .tab{flex:none;border:0;background:transparent;padding:8px 12px;border-radius:9px;font-weight:800;cursor:pointer;color:var(--mute);display:inline-flex;gap:6px;align-items:center}
 .tab[aria-selected=true]{background:var(--ink);color:var(--bg)}
 .badge{background:var(--btn);color:#fff;border-radius:10px;padding:0 7px;font-size:12.5px;line-height:19px}
@@ -428,6 +440,7 @@ label.grule{display:flex;gap:9px;align-items:center;flex-wrap:wrap;font-weight:6
 
 <section class="login" id="login" hidden>
   <div class="login__box">
+    <div class="langsw" role="group" aria-label="Язык"><button type="button" data-lang="en">EN</button><button type="button" data-lang="ru">RU</button></div>
     <div class="logo">Market <b>Game</b> · портал</div>
     <h1>Вход по коду из Telegram</h1>
     <p id="loginText">Нажмите кнопку — бот пришлёт код в ваш Telegram.</p>
@@ -457,6 +470,11 @@ label.grule{display:flex;gap:9px;align-items:center;flex-wrap:wrap;font-weight:6
       <button class="tab" role="tab" data-tab="server" aria-selected="false">Сервер</button>
       <button class="tab" role="tab" data-tab="settings" aria-selected="false">Система</button>
     </nav>
+    <div class="tops">
+      <div class="langsw" role="group" aria-label="Язык"><button type="button" data-lang="en">EN</button><button type="button" data-lang="ru">RU</button></div>
+      <button class="icbtn" type="button" id="refreshBtn" aria-label="Обновить" title="Обновить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+      <button class="icbtn" type="button" id="logoutTop" aria-label="Выйти" title="Выйти"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 16l4-4-4-4"/><path d="M19 12H9"/></svg></button>
+    </div>
   </header>
   <main>
     <section id="leads">
@@ -557,16 +575,99 @@ label.grule{display:flex;gap:9px;align-items:center;flex-wrap:wrap;font-weight:6
   </nav>
 <div class="toast" id="toast" role="status" hidden></div>
 
+<script src="/en.js"></script>
 <script>
 const $ = (s, el = document) => el.querySelector(s);
+/* ---------- язык портала: русский или английский ----------
+   Английский — словарь в en.js. Переводятся подписи интерфейса целиком (или по частям между « · »)
+   и фразы с числами по шаблонам; данные — имена, заметки, переписка, база знаний — остаются как есть. */
+let LANG = 'ru';
+try { LANG = localStorage.getItem('mg_lang') === 'en' ? 'en' : 'ru'; } catch {}
+const EN = LANG === 'en' && window.PORTAL_EN ? window.PORTAL_EN : null;
+document.documentElement.lang = EN ? 'en' : 'ru';
+const LOC = EN ? 'en-GB' : 'ru-RU';
+const CYR = /[А-Яа-яЁё№]/;
+const UNIT = { 'Б': 'B', 'КБ': 'KB', 'МБ': 'MB', 'ГБ': 'GB', 'ТБ': 'TB', 'мс': 'ms' };
+const units = (t) => t.replace(/(\d)(\s?)(ТБ|ГБ|МБ|КБ|Б|мс)(?![А-Яа-яЁё])/g, (_, d, sp, u) => d + sp + UNIT[u]);
+function trPhrase(t, depth = 0) {
+  const D = EN.dict;
+  if (D[t] != null) return D[t];
+  if (depth > 5) return units(t);
+  // знаки по краям: «— текст», «· текст», «→ Этап», «✓ Этап», «текст ·», «Подпись:»
+  const edge = t.match(/^([—·→✓]\s*)?(.*?)(\s*[·:])?$/s);
+  if (edge && (edge[1] || edge[3]) && edge[2]) {
+    const core = trPhrase(edge[2], depth + 1);
+    if (core !== edge[2]) return (edge[1] || '') + core + (edge[3] || '');
+  }
+  // части через « · » переводятся по отдельности
+  if (t.includes(' · ')) {
+    const r = t.split(' · ').map((x) => (CYR.test(x) ? trPhrase(x.trim(), depth + 1) : x)).join(' · ');
+    if (r !== t) return r;
+  }
+  for (const [re, rep] of EN.patterns) {
+    const m = t.match(re);
+    if (m) return rep.replace(/\$(\d)/g, (_, i) => (m[i] && CYR.test(m[i]) ? trPhrase(m[i].trim(), depth + 1) : m[i] ?? ''));
+  }
+  // «Подпись: значение»
+  const lab = t.match(/^([^:]{2,40}): (.+)$/s);
+  if (lab && D[lab[1]] != null) return D[lab[1]] + ': ' + trPhrase(lab[2], depth + 1);
+  // списки через запятую: «Продажи, Финансы»
+  if (t.includes(', ')) {
+    const r = t.split(', ').map((x) => (CYR.test(x) ? trPhrase(x.trim(), depth + 1) : x)).join(', ');
+    if (r !== t) return r;
+  }
+  return units(t);
+}
+const tr = (s) => { if (!EN || !s || !CYR.test(s)) return s; const t = s.trim(); const r = trPhrase(t); return r === t ? s : s.replace(t, r); };
+const NO_TR = 'textarea, pre, script, style, [translate="no"], .msgs';
+function trTree(root) {
+  if (root.nodeType === 3) {
+    if (root.parentElement && !root.parentElement.closest(NO_TR)) { const v = tr(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; }
+    return;
+  }
+  if (root.nodeType !== 1 || root.closest(NO_TR)) return;
+  for (const el of [root, ...root.querySelectorAll('[placeholder], [aria-label], [title]')]) {
+    for (const a of ['placeholder', 'aria-label', 'title']) {
+      if (!el.hasAttribute(a)) continue;
+      const v = el.getAttribute(a), n = tr(v);
+      if (n !== v) el.setAttribute(a, n);
+    }
+  }
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (n.parentElement.closest(NO_TR)) continue;
+    const v = tr(n.nodeValue);
+    if (v !== n.nodeValue) n.nodeValue = v;
+  }
+}
+if (EN) {
+  trTree(document.body);
+  document.title = tr(document.title);
+  // всё, что портал дорисовывает потом (списки, карточки, подсказки), переводится по мере появления
+  new MutationObserver((ms) => {
+    for (const m of ms) {
+      if (m.type === 'characterData') trTree(m.target);
+      else for (const n of m.addedNodes) trTree(n);
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  const ask = window.confirm.bind(window);
+  window.confirm = (q) => ask(tr(q));
+}
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n, cur = 'USD') => n == null ? '—' : cur === 'USD' ? '$' + Number(n).toLocaleString('en-US') : cur === 'EUR' ? '€' + Number(n).toLocaleString('en-US') : cur === 'RUB' ? Number(n).toLocaleString('ru-RU') + ' ₽' : Number(n).toLocaleString('ru-RU') + ' ' + cur;
 const usd = (n) => { const v = Number(n) || 0; return '$' + (v === 0 ? '0' : v < 1 ? v.toFixed(3) : v.toFixed(2)); };
 const STYLE_LABEL = { friendly: 'Дружелюбно', business: 'По-деловому', short: 'Коротко', detailed: 'Подробно' };
 const MONTHS = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
-const fmtDay = (d) => { const [y, m, dd] = d.split('-').map(Number); return `${dd} ${MONTHS[m - 1]} ${y}`; };
-const fmtTime = (iso) => new Date(iso).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const ago = (iso) => { const m = Math.floor((Date.now() - Date.parse(iso)) / 60000); if (m < 60) return `${m} мин`; const h = Math.floor(m / 60); if (h < 48) return `${h} ч`; return `${Math.floor(h / 24)} дн`; };
+const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const fmtDay = (d) => { const [y, m, dd] = d.split('-').map(Number); return `${dd} ${(EN ? MONTHS_EN : MONTHS)[m - 1]} ${y}`; };
+const fmtTime = (iso) => new Date(iso).toLocaleString(LOC, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const ago = (iso) => {
+  const m = Math.floor((Date.now() - Date.parse(iso)) / 60000);
+  if (m < 60) return EN ? `${m} min` : `${m} мин`;
+  const h = Math.floor(m / 60);
+  if (h < 48) return EN ? `${h} h` : `${h} ч`;
+  return EN ? `${Math.floor(h / 24)} d` : `${Math.floor(h / 24)} дн`;
+};
 
 let ME = null, LEADS = [], LSEL = 'all';
 
@@ -602,6 +703,22 @@ $('#step2').onsubmit = async (e) => {
   catch (err) { $('#loginErr').textContent = err.message; }
 };
 $('#logout').onclick = async () => { await api('/logout', {}).catch(() => {}); location.hash = ''; showLogin(); };
+// шапка: язык (запоминается на этом устройстве), обновить, выйти
+for (const b of document.querySelectorAll('[data-lang]')) {
+  b.setAttribute('aria-pressed', String(b.dataset.lang === (EN ? 'en' : 'ru')));
+  b.onclick = () => {
+    if (b.getAttribute('aria-pressed') === 'true') return;
+    try { localStorage.setItem('mg_lang', b.dataset.lang); } catch {}
+    location.reload();
+  };
+}
+$('#refreshBtn').onclick = () => { $('#refreshBtn').classList.add('spin'); location.reload(); };
+$('#logoutTop').onclick = async () => {
+  if (!confirm('Выйти из портала?')) return;
+  await api('/logout', {}).catch(() => {});
+  location.hash = '';
+  showLogin();
+};
 
 /* ---------- вкладки ---------- */
 const TABS = ['marketing', 'dialogs', 'leads', 'production', 'prices', 'finance', 'server', 'settings'];
@@ -780,7 +897,7 @@ function renderLead(l) {
       }).join('')}</div>
       <button class="btn btn--ghost btn--sm lostbtn" type="button" data-status="lost" aria-pressed="${l.status === 'lost'}">${l.status === 'lost' ? 'Отказ' : 'Отказ — указать причину'}</button>
       <form id="lostForm" hidden style="margin-top:10px;display:grid;gap:8px">
-        <label>Причина отказа<select name="reason">${ME.lostReasons.map((r) => `<option>${esc(r)}</option>`).join('')}</select></label>
+        <label>Причина отказа<select name="reason">${ME.lostReasons.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join('')}</select></label>
         <input name="more" placeholder="Комментарий (необязательно)">
         <button class="btn btn--sm" type="submit">Отметить отказ</button>
       </form>
@@ -947,7 +1064,7 @@ $('#expBody').onclick = async (e) => {
 function showExpForm(e) {
   editing = e ? e.id : null;
   const f = $('#expForm'); f.reset(); f.hidden = false;
-  f.elements.source.innerHTML = '<option value="">— не маркетинг —</option>' + Object.values(ME.channels).map((v) => `<option>${esc(v)}</option>`).join('');
+  f.elements.source.innerHTML = '<option value="">— не маркетинг —</option>' + Object.values(ME.channels).map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
   if (e) {
     for (const k of ['category', 'vendor', 'item', 'amount', 'currency', 'period', 'notes', 'source']) f.elements[k].value = e[k] ?? '';
     f.elements.nextPayment.value = e.next_payment || '';
@@ -974,7 +1091,7 @@ $('#expForm').onsubmit = async (e) => {
 /* ---------- маркетинг: откуда заходят и во что превращаются ---------- */
 const MK = { days: 7, data: null };
 const MONTHS_N = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-const monthName = (ym) => { const [y, m] = ym.split('-').map(Number); return `${MONTHS_N[m - 1]} ${y}`; };
+const monthName = (ym) => { const [y, m] = ym.split('-').map(Number); return `${(EN ? MONTHS_EN : MONTHS_N)[m - 1]} ${y}`; };
 const share = (n, of) => (of ? Math.round(n / of * 100) + '%' : '—');
 const kpi = (label, value, note, cls = '') => `<div class="${cls}"><small>${esc(label)}</small><b>${value}</b>${note ? `<i>${esc(note)}</i>` : ''}</div>`;
 // Строка «полоски»: название, полоска (доля от лучшего источника по этой цифре) и само число
@@ -1202,7 +1319,7 @@ function renderFinance() {
   const maxCat = Math.max(0, ...d.byCategory.map((c) => c.value));
   const mk = d.marketing.sources.filter((s) => s.spend || s.revenue);
   const projOpts = d.projects.map((x) => `<option value="${x.id}">№ ${x.id} · ${esc(x.name)}</option>`).join('');
-  const chOpts = Object.values(ME.channels).map((v) => `<option>${esc(v)}</option>`).join('');
+  const chOpts = Object.values(ME.channels).map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
   $('#finBody').innerHTML = `
     <div class="fun fun--n">
       ${kpi('Доход', m(d.income), 'оплаты клиентов')}
@@ -1230,7 +1347,7 @@ function renderFinance() {
           <form id="finSpendForm" class="form form--flat">
             <label>Сумма<input name="amount" type="number" min="0" step="0.01" required></label>
             <label>Валюта<select name="currency">${curOpts(cur)}</select></label>
-            <label>Категория<select name="category">${ME.spendCategories.map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>
+            <label>Категория<select name="category">${ME.spendCategories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></label>
             <label data-src>Канал<select name="source"><option value="">— не указан —</option>${chOpts}</select></label>
             <label>Дата<input name="spent_on" type="date" value="${todayStr()}" required></label>
             <label class="full">Что это<input name="note" maxlength="300" placeholder="Реклама в Instagram, дизайнер…"></label>
@@ -1448,7 +1565,7 @@ const GUARD_ACTIONS = [
   ['notify', 'Только сообщить мне', 'консультант продолжает отвечать'],
   ['block', 'Заблокировать на сутки и сообщить', 'браузер и адрес']
 ];
-const until = (ms) => (ms ? 'до ' + new Date(ms).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'навсегда');
+const until = (ms) => (ms ? 'до ' + new Date(ms).toLocaleString(LOC, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'навсегда');
 function guardForm(G) {
   if (!G) return '';
   const s = G.settings;
@@ -1582,11 +1699,11 @@ function renderServer(d) {
   const msgCls = d.master.warning ? 'ck__msg--warning' : d.master.caution ? 'ck__msg--caution' : '';
   const loadMax = h.cores * 2;
   const diskTxt = h.disk ? `свободно ${bytes(h.disk.free)} из ${bytes(h.disk.total)}` : 'нет данных';
-  const ver = e.version ? `${e.version.hash} · ${new Date(e.version.date).toLocaleString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}` : '—';
+  const ver = e.version ? `${e.version.hash} · ${new Date(e.version.date).toLocaleString(LOC, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}` : '—';
   const respCls = e.resp.avg == null ? 'dim' : e.resp.avg > 1500 ? 'red' : e.resp.avg > 600 ? 'amber' : '';
   const modelName = (ME.models || {})[ai.model] || ai.model;
   $('#cockpit').innerHTML = `
-    <div class="ck__top"><span>Данные на <b>${new Date(d.at).toLocaleTimeString('ru-RU')}</b> · обновляются каждые 5 секунд</span><span>Красная лампа — сообщение вам в Telegram, не чаще раза в час</span></div>
+    <div class="ck__top"><span>Данные на <b>${new Date(d.at).toLocaleTimeString(LOC)}</b> · обновляются каждые 5 секунд</span><span>Красная лампа — сообщение вам в Telegram, не чаще раза в час</span></div>
     <div class="ann">${[masterW, masterC, ...d.lamps].map(lamp).join('')}</div>
     <div class="ck__msg ${msgCls}">${esc(d.message)}</div>
     <div class="ck__sec"><div class="ck__h"><b>СЕРВЕР (VPS)</b><span>${esc(h.name)} · работает ${dur(h.uptime)}</span></div>
