@@ -108,9 +108,11 @@ function sky(hour) {
   lerpC(a[2], b[2], k, sun.color); sun.intensity = a[3] + (b[3] - a[3]) * k;
   lerpC(a[4], b[4], k, hemi.color); lerpC(a[5], b[5], k, hemi.groundColor); hemi.intensity = a[6] + (b[6] - a[6]) * k;
   NIGHT = a[7] + (b[7] - a[7]) * k;
-  const day = hour >= 5.5 && hour <= 19.5;
-  const f = day ? (hour - 5.5) / 14 : 0.5;
-  const az = -0.7 + f * 1.4, el = day ? 0.35 + Math.sin(f * Math.PI) * 0.65 : 0.75;
+  // the sun's path through the day, a high soft light at night; in the evening the sun slides into the night light
+  // instead of jumping at 19:30, so the shadows never snap (the owner's flight happens just then)
+  const f = Math.min(1, Math.max(0, (hour - 5.5) / 14)), night = !(hour >= 5.5 && hour <= 19.5);
+  const ev = hour > 18.85 && hour < 19.5 ? (q => q * q * (3 - 2 * q))((hour - 18.85) / .65) : 0, w = night ? 1 : ev;
+  const az = (-0.7 + f * 1.4) * (1 - w), el = (0.35 + Math.sin(f * Math.PI) * 0.65) * (1 - w) + 0.75 * w;
   sun.position.set(TARGET.x - 40 * Math.cos(az) - 10, 24 + 52 * el, TARGET.z + 40 * Math.sin(az + 0.9));
   fill.intensity = 0.18 * (1 - NIGHT);
 }
@@ -261,13 +263,13 @@ function signTex(text, kind, neon, color) {
     else { g.fillStyle = ink; g.fillText(text, 210, h / 2 + 6); }
   });
 }
-function sign(u, neon, w, x, y, z, p, h, tilt = 0) {
+function sign(u, neon, w, x, y, z, p, h, tilt = 0, posts = true) {
   const g = grp(x, y, z, p); g.rotation.z = tilt;
   const P = PROC[u];
   box(w, h, .16, neon ? mat('#15161B', {r: .35, m: .3}) : mat('#A8957A'), 0, 0, 0, g);
   plane(w * .97, h * .9, neon ? new THREE.MeshBasicMaterial({map: signTex(P.n.toUpperCase(), ICON[u], true, P.c === '#5B5F6E' ? '#FF8A3D' : P.c), transparent: true, toneMapped: false}) : new THREE.MeshStandardMaterial({map: signTex(P.n.toUpperCase(), ICON[u], false), roughness: .9}), 0, 0, .09, g);
   if (neon) glow(P.c === '#5B5F6E' ? '#FF8A3D' : P.c, w * .75, 0, 0, .35, g, .16, .75, 1.3);
-  box(.09, .6, .09, mat('#3A3E48', {r: .4, m: .5}), -w / 3, -h / 2 - .3, -.02, g); box(.09, .6, .09, mat('#3A3E48', {r: .4, m: .5}), w / 3, -h / 2 - .3, -.02, g);
+  if (posts) { box(.09, .6, .09, mat('#3A3E48', {r: .4, m: .5}), -w / 3, -h / 2 - .3, -.02, g); box(.09, .6, .09, mat('#3A3E48', {r: .4, m: .5}), w / 3, -h / 2 - .3, -.02, g); }   // legs for a rooftop sign
   return g;
 }
 
@@ -277,13 +279,59 @@ const gnd = mesh(new THREE.PlaneGeometry(420, 420), groundM, 15, 0, -10, scene, 
 function slab(x0, x1, z0, z1, h, m, y0 = 0) { return box(x1 - x0, h, z1 - z0, m, (x0 + x1) / 2, y0 + h / 2, (z0 + z1) / 2, scene, false); }
 const lawn = (x0, x1, z0, z1, y = .02) => slab(x0, x1, z0, z1, .04, texM(lawnTex, x1 - x0, z1 - z0, 6), y);
 const curbM = mat('#F7F5F0', {r: .6});
-function curb(x0, x1, z0, z1, h = .22) { const m = box(x1 - x0, h, z1 - z0, curbM, (x0 + x1) / 2, h / 2, (z0 + z1) / 2, scene, false); return m; }
+// openings in the curbs [x0, x1, z0, z1]: wherever a path, a ramp, a driveway or a crossing meets one
+const GAPS = [
+  [16.0, 29.2, 10.3, 10.7], [16.0, 29.2, 12.8, 13.2],   // the finance forecourt: one curb-free area from the bank steps to the road
+  [-18.7, -15.6, 10.3, 10.7], [-17.6, -13.2, 12.8, 13.2], [-22.8, -20.2, 10.3, 10.7], [-25.0, -20.8, 12.8, 13.2],   // the AI tower plaza: in and out
+  [2.6, 4.1, 6.8, 7.2], [2.6, 4.1, 10.3, 10.7], [12.6, 14.4, 6.8, 7.2], [12.6, 14.4, 10.3, 10.7],   // marketing and sales: out of the door, down the carpet to the sidewalk
+  [22.0, 25.0, 6.8, 7.2],   // finance: the bank steps down to the parking bay
+  [27.3, 27.7, -8.2, -6.8], [30.8, 31.2, -8.2, -6.8],   // HR: a walkway from the door to the sidewalk
+  [27.3, 27.7, -18.25, -16.75], [30.8, 31.2, -18.25, -16.75],   // production: the cart path runs out of the gate and on to the sidewalk
+  [27.3, 27.7, -26.2, -24.7], [27.3, 27.7, -30.65, -28.5], [30.8, 31.2, -30.65, -28.5], [33.3, 33.7, -31.4, -27.75]];   // logistics: the cart path in, the van driveway from the south gate to the road
+function curb(x0, x1, z0, z1, h = .22) {   // a curb, broken where a gap crosses it
+  const alongX = x1 - x0 >= z1 - z0; let segs = [alongX ? [x0, x1] : [z0, z1]];
+  GAPS.forEach(([gx0, gx1, gz0, gz1]) => {
+    if (alongX ? (gz1 < z0 || gz0 > z1) : (gx1 < x0 || gx0 > x1)) return;
+    const a = alongX ? gx0 : gz0, b = alongX ? gx1 : gz1;
+    segs = segs.flatMap(([s, e]) => b <= s || a >= e ? [[s, e]] : [[s, a], [b, e]].filter(([p, q]) => q - p > .05));
+  });
+  segs.forEach(([s, e]) => alongX ? box(e - s, h, z1 - z0, curbM, (s + e) / 2, h / 2, (z0 + z1) / 2, scene, false) : box(x1 - x0, h, e - s, curbM, (x0 + x1) / 2, h / 2, (s + e) / 2, scene, false));
+}
+// a dropped stretch of sidewalk: it slopes from the sidewalk height down to the road along one axis, and its ends flare
+// smoothly back up to the full sidewalk height, so there is no step to trip on where it meets the ordinary sidewalk
+const dropH = (axis, x0, x1, z0, z1, flare, x, z) => {
+  const d = axis === 'z' ? (z - z0) / (z1 - z0) : (x - x0) / (x1 - x0), a = axis === 'z' ? x : z, a0 = axis === 'z' ? x0 : z0, a1 = axis === 'z' ? x1 : z1;
+  const q = Math.min(1, Math.max(0, Math.min(a - a0, a1 - a) / flare)), w = q * q * (3 - 2 * q);
+  return .16 - .11 * Math.min(1, Math.max(0, d)) * w;
+};
+function dropPatch(axis, x0, x1, z0, z1, flare) {
+  const W = x1 - x0, Dp = z1 - z0, nx = Math.max(2, Math.round(W / .25)), nz = Math.max(2, Math.round(Dp / .25));
+  const geo = new THREE.PlaneGeometry(W, Dp, nx, nz); geo.rotateX(-Math.PI / 2); const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i) + (x0 + x1) / 2, z = p.getZ(i) + (z0 + z1) / 2; p.setY(i, dropH(axis, x0, x1, z0, z1, flare, x, z)); }
+  geo.computeVertexNormals(); mesh(geo, texM(tileTex, W, Dp, 4), (x0 + x1) / 2, 0, (z0 + z1) / 2, scene, false);
+  // the low edge along the road: a skirt down to the ground, so nothing shows underneath
+  const n = axis === 'z' ? nx : nz, v = [];
+  for (let i = 0; i < n; i++) for (const [a, b] of [[i / n, (i + 1) / n]]) {
+    const P = k => axis === 'z' ? [x0 + W * k, z1] : [x1, z0 + Dp * k], [ax, az] = P(a), [bx, bz] = P(b), ha = dropH(axis, x0, x1, z0, z1, flare, ax, az), hb = dropH(axis, x0, x1, z0, z1, flare, bx, bz);
+    v.push(ax, 0, az, bx, 0, bz, bx, hb, bz, ax, 0, az, bx, hb, bz, ax, ha, az);
+  }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); sg.computeVertexNormals();
+  mesh(sg, mat('#D2C6B2', {r: .9, ds: true}), 0, 0, 0, scene, false);
+}
+// a sloped strip from height h0 at its start to h1 at its end, sloping along x or along z
+function ramp(axis, x0, x1, z0, z1, h0, h1, m) {
+  const alongX = axis === 'x', L = alongX ? x1 - x0 : z1 - z0, W = alongX ? z1 - z0 : x1 - x0, a = Math.atan2(h1 - h0, L), len = Math.hypot(L, h1 - h0);
+  const g = grp((x0 + x1) / 2, (h0 + h1) / 2, (z0 + z1) / 2); if (alongX) { box(len, .12, W, m, 0, -.06, 0, g, false); g.rotation.z = a; } else { box(W, .12, len, m, 0, -.06, 0, g, false); g.rotation.x = -a; }
+  g.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); return g;
+}
 // layout: plots, a 3.5 m yard, a 2.5 m sidewalk, a 4 m road (one lane each way, right-hand traffic), a 2.5 m outer sidewalk
 lawn(-12, 20, -40, 0); lawn(-12, 31, 7, 10.5); lawn(27.5, 31, -40, 7);
-slab(-130, 33.5, 10.5, 13, .16, texM(tileTex, 163.5, 2.5, 4));
+slab(-130, 16.0, 10.5, 13, .16, texM(tileTex, 146, 2.5, 4)); slab(29.2, 33.5, 10.5, 13, .16, texM(tileTex, 4.3, 2.5, 4));
+dropPatch('z', 16.0, 29.2, 10.5, 13.0, 2.0);   // the finance forecourt: the sidewalk slopes gently down to the road, its ends flare back up
 slab(-130, 39.5, 13, 19, .04, texM(asphaltTex, 169.5, 6, 6));
 slab(-130, 42, 19, 21.5, .16, texM(tileTex, 172, 2.5, 4));
-slab(31, 33.5, -70, 10.5, .16, texM(tileTex, 2.5, 80.5, 4));
+slab(31, 33.5, -70, -31.4, .16, texM(tileTex, 2.5, 38.6, 4)); slab(31, 33.5, -27.75, 10.5, .16, texM(tileTex, 2.5, 38.25, 4));
+dropPatch('x', 31, 33.5, -31.4, -27.75, .9);   // where the logistics van crosses, the sidewalk slopes down to the road
 slab(33.5, 39.5, -70, 13, .04, texM(asphaltTex, 6, 83, 6));
 slab(39.5, 42, -70, 19, .16, texM(tileTex, 2.5, 89, 4));
 curb(-130, 33.5, 12.92, 13.1); curb(-130, 39.5, 18.9, 19.08); curb(33.42, 33.6, -70, 13); curb(39.4, 39.58, -70, 19);
@@ -505,15 +553,29 @@ let cashier = null;
   const neu = place(u);
   const cream = mat('#FFF6E2', {r: .6}), gold = mat('#E3A93F', {r: .35, m: .45});
   box(6.6, .5, 5.8, cream, 0, .25, 0, neu);
-  for (let i = 0; i < 3; i++) box(3 - i * .4, .16, .5, cream, 0, .58 + i * .16, 3.1 - i * .28, neu);
-  const fr = fmat(facadeTex(4, 2, {base: '#E9C47A', frame: '#A8762A', glass1: '#FFF2D6', glass2: '#D6B57A', lit: .6}), {r: .6}), sd = fmat(facadeTex(3, 2, {base: '#E9C47A', frame: '#A8762A', glass1: '#FFF2D6', glass2: '#D6B57A', lit: .5}), {r: .6});
+  for (let i = 0; i < 3; i++) { const top = .375 - i * .125; box(3.4, top, .2, cream, 0, top / 2, 3.0 + i * .2, neu); }   // the steps lead down from the colonnade
+  // the front: windows at the sides and a tall bronze portal with a double glass door in the middle, lit at night
+  const bankFront = canvasTex(560, 360, (g, w, h) => {
+    g.fillStyle = '#E9C47A'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(150,100,30,.22)'; g.lineWidth = 2;
+    for (let y = 204; y < h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }   // a rusticated ground floor
+    g.fillStyle = '#F6DEA6'; g.fillRect(0, 176, w, 10);
+    const win = (x, y, ww, hh) => { g.fillStyle = '#A8762A'; g.fillRect(x - 5, y - 5, ww + 10, hh + 10); const gr = g.createLinearGradient(x, y, x + ww, y + hh); gr.addColorStop(0, '#FFF2D6'); gr.addColorStop(1, '#D6B57A'); g.fillStyle = gr; g.fillRect(x, y, ww, hh); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(x, y + hh * .7); g.lineTo(x + ww * .45, y); g.lineTo(x + ww * .62, y); g.lineTo(x, y + hh); g.fill(); g.fillStyle = '#A8762A'; g.fillRect(x + ww / 2 - 2, y, 4, hh); };
+    [25, 445].forEach(x => { win(x, 40, 90, 100); win(x, 214, 90, 112); });
+    g.fillStyle = '#C8922E'; g.beginPath(); g.arc(280, 58, 30, 0, 7); g.fill(); g.strokeStyle = '#F6DEA6'; g.lineWidth = 4; g.beginPath(); g.arc(280, 58, 20, 0, 7); g.stroke();   // a gold medallion above the door
+    g.fillStyle = '#7A5418'; g.fillRect(186, 104, 188, 256);
+    g.fillStyle = '#FFE7B0'; g.fillRect(198, 116, 164, 34); g.fillRect(198, 158, 80, 202); g.fillRect(282, 158, 80, 202);
+    g.fillStyle = '#7A5418'; [236, 320].forEach(x => g.fillRect(x, 158, 4, 202)); g.fillRect(198, 252, 164, 5);
+    g.fillStyle = '#E3B24A'; g.fillRect(268, 240, 6, 34); g.fillRect(286, 240, 6, 34);
+  }, null, g => { g.fillStyle = '#FFD68A'; g.fillRect(198, 116, 164, 34); g.fillRect(198, 158, 80, 202); g.fillRect(282, 158, 80, 202); g.fillStyle = '#FFE3AE'; g.fillRect(25, 214, 90, 112); g.fillRect(445, 40, 90, 100); });
+  const fr = fmat(bankFront, {r: .6}), sd = fmat(facadeTex(3, 2, {base: '#E9C47A', frame: '#A8762A', glass1: '#FFF2D6', glass2: '#D6B57A', lit: .5}), {r: .6});
   fbox(5.6, 3.6, 4.2, fr, sd, mat('#E3A93F'), 0, 2.3, -.5, neu);
-  for (let i = 0; i < 5; i++) { cyl(.22, .26, 3.6, cream, -2.2 + i * 1.1, 2.3, 2.15, neu, 18); box(.6, .16, .6, cream, -2.2 + i * 1.1, 4.15, 2.15, neu); }
+  [-2.35, -1.25, 1.25, 2.35].forEach(x => { cyl(.22, .26, 3.6, cream, x, 2.3, 2.15, neu, 18); box(.6, .16, .6, cream, x, 4.15, 2.15, neu); });   // four columns, the door between the middle two
+  { const bronze = mat('#7A5418', {r: .4, m: .5}); box(2.1, .16, .16, bronze, 0, 3.14, 1.66, neu); [-.98, .98].forEach(x => box(.14, 2.6, .14, bronze, x, 1.8, 1.66, neu)); }   // the door frame stands out of the wall
   box(6.2, .55, 5.2, cream, 0, 4.48, -.1, neu);
   const tri = new THREE.Shape(); tri.moveTo(-3.1, 0); tri.lineTo(3.1, 0); tri.lineTo(0, 1.3); tri.lineTo(-3.1, 0);
   mesh(new THREE.ExtrudeGeometry(tri, {depth: .5, bevelEnabled: false}), gold, 0, 4.75, 2.0, neu);
   const ce = cyl(.42, .42, .1, mat('#FFD36B', {r: .3, m: .6}), 0, 5.25, 2.55, neu, 24); ce.rotation.x = Math.PI / 2;
-  sign(u, true, 4.6, 0, 4.48, 2.74, neu, .66);
+  sign(u, true, 4.6, 0, 4.48, 2.74, neu, .66, 0, false);   // fixed to the entablature: no legs over the columns
   mesh(new THREE.SphereGeometry(1.2, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), gold, 0, 4.75, -1.2, neu);
   BUILD.push({u, old, neu}); }
 // --- personnel: an absurd top-heavy tower swaying in the wind becomes a compact office
@@ -537,6 +599,7 @@ let wobble = null;
   bush(-1.9, 2.4, .42, neu); bush(1.9, 2.4, .42, neu); box(1.3, .08, .6, mat('#9A7B5B'), 0, .5, 2.5, neu);
   BUILD.push({u, old, neu, shrink: true}); }
 // --- production: a brick workshop becomes a modern plant
+let PROD_GATE = null;
 { const u = 4; const old = place(u);
   const bf = fmat(facadeTex(4, 2, {base: '#B0634A', frame: '#5A3A2E', glass1: '#F2E6D8', glass2: '#C9B4A0', lit: .4, bricks: true, sill: '#D9C2A8'}), {r: .95});
   fbox(5.2, 3.2, 4.2, bf, bf, mat('#6E625A'), 0, 1.6, 0, old);
@@ -548,6 +611,10 @@ let wobble = null;
   const door = canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#4A4E5C'; g.fillRect(0, 0, w, h); g.fillStyle = '#2A2D36'; g.fillRect(150, 70, 212, 186); for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#7A7E8C' : '#6A6E7C'; g.fillRect(156, 76 + i * 15, 200, 13); } g.fillStyle = '#FFC94A'; for (let i = 0; i < 10; i++) g.fillRect(150 + i * 22, 62, 11, 8); g.fillStyle = '#2A2D36'; g.fillRect(28, 86, 96, 76); g.fillRect(388, 86, 96, 76); g.fillStyle = '#F2A98A'; g.fillRect(34, 92, 84, 64); g.fillRect(394, 92, 84, 64); }, null, (g) => { g.fillStyle = '#FFC48A'; g.fillRect(34, 92, 84, 64); g.fillRect(394, 92, 84, 64); });
   const side = fmat(facadeTex(5, 2, {base: '#5B5F6E', frame: '#2A2D36', glass1: '#FFE0C8', glass2: '#E79C7A', lit: .6}), {r: .6});
   fbox(6.4, 4, 5, fmat(door, {r: .6}), side, mat('#7A7E8C'), 0, 2, 0, neu);
+  // the gate rolls up when logistics is upgraded, and the delivery carts come out of it
+  plane(2.65, 2.9, new THREE.MeshBasicMaterial({color: '#010403', toneMapped: false}), 0, 1.45, 2.506, neu); plane(2.2, .07, mat('#FFE3AE', {basic: true}), 0, 2.75, 2.508, neu);
+  const pslats = canvasTex(128, 192, (g, w, h) => { g.fillStyle = '#2A2D36'; g.fillRect(0, 0, w, h); for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#7A7E8C' : '#6A6E7C'; g.fillRect(4, i * 16 + 1, w - 8, 14); } });
+  PROD_GATE = grp(0, 2.9, 2.512, neu); plane(2.65, 2.9, new THREE.MeshStandardMaterial({map: pslats, roughness: .6}), 0, -1.45, 0, PROD_GATE);
   box(6.5, .22, 5.1, mat('#6A6E7C', {r: .7}), 0, 4.06, 0, neu);
   const solarT = canvasTex(256, 128, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#2A4D8F'); gr.addColorStop(.5, '#1B3366'); gr.addColorStop(1, '#2C5AA8'); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(210,225,255,.55)'; c.lineWidth = 2; for (let x = 0; x <= w; x += w / 8) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } for (let y = 0; y <= h; y += h / 4) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); } c.fillStyle = 'rgba(255,255,255,.18)'; c.beginPath(); c.moveTo(0, h * .7); c.lineTo(w * .3, 0); c.lineTo(w * .45, 0); c.lineTo(0, h); c.fill(); });
   const solarM = new THREE.MeshStandardMaterial({map: solarT, roughness: .25, metalness: .4}), frameM = mat('#C9CED8', {r: .3, m: .7});
@@ -557,17 +624,24 @@ let wobble = null;
   BUILD.push({u, old, neu});
   for (let i = 0; i < 7; i++) smokeOld.push(sprite('#6A625A', .5, old, [1.6, 5.4, -1.2])); }
 // --- logistics: a small garage with an old van becomes a warehouse
+let VAN_GATE = null;
 { const u = 5; const old = place(u);
-  const gf = canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#A7C2B8'; g.fillRect(0, 0, w, h); g.fillStyle = '#5E7A70'; g.fillRect(120, 70, 270, 186); for (let i = 0; i < 11; i++) { g.fillStyle = i % 2 ? '#C9D8D2' : '#B8CBC3'; g.fillRect(126, 76 + i * 16, 258, 14); } g.fillStyle = '#5E7A70'; g.fillRect(420, 100, 60, 60); g.fillStyle = '#E9F1EE'; g.fillRect(426, 106, 48, 48); for (let i = 0; i < 10; i++) { g.fillStyle = `rgba(255,255,255,${.1 + rnd() * .1})`; g.beginPath(); g.ellipse(rnd() * w, rnd() * 60, 14, 5, 0, 0, 7); g.fill(); } }, null, (g) => { g.fillStyle = '#FFE0A0'; g.fillRect(426, 106, 48, 48); });
+  const gf = canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#A7C2B8'; g.fillRect(0, 0, w, h); g.fillStyle = '#5E7A70'; g.fillRect(287, 70, 215, 186); for (let i = 0; i < 11; i++) { g.fillStyle = i % 2 ? '#C9D8D2' : '#B8CBC3'; g.fillRect(293, 76 + i * 16, 203, 14); } g.fillStyle = '#5E7A70'; g.fillRect(40, 100, 60, 60); g.fillStyle = '#E9F1EE'; g.fillRect(46, 106, 48, 48); for (let i = 0; i < 10; i++) { g.fillStyle = `rgba(255,255,255,${.1 + rnd() * .1})`; g.beginPath(); g.ellipse(rnd() * w, rnd() * 60, 14, 5, 0, 0, 7); g.fill(); } }, null, (g) => { g.fillStyle = '#FFE0A0'; g.fillRect(46, 106, 48, 48); });
   fbox(5, 2.8, 4, fmat(gf, {r: .9}), mat('#8FAAA0', {r: .9}), mat('#7C948B'), 0, 1.4, -.4, old); roofEdge(5, 4, 2.8, -.4, '#6E867D', old);
-  const van = grp(-1.6, 0, 2.4, old); van.rotation.y = .3; box(1.7, 1.1, 1, mat('#E2DCCF'), 0, .75, 0, van); box(.7, .8, 1, mat('#B9B2A2'), 1.15, .6, 0, van); [[-.5, .5], [-.5, -.5], [1.1, .5], [1.1, -.5]].forEach(([x, z]) => { const w = cyl(.22, .22, .16, dark, x, .22, z, van, 12); w.rotation.x = Math.PI / 2; });
   sign(u, false, 3.2, 0, 3.4, .6, old, .7);
   const neu = place(u);
   const doors = canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#2FB39A'; g.fillRect(0, 0, w, h); for (let d = 0; d < 3; d++) { const x = 20 + d * 164; g.fillStyle = '#1C6F60'; g.fillRect(x, 70, 144, 186); for (let i = 0; i < 11; i++) { g.fillStyle = i % 2 ? '#DCF5EF' : '#C2ECE2'; g.fillRect(x + 6, 76 + i * 16, 132, 14); } g.fillStyle = '#FFC94A'; g.fillRect(x, 60, 144, 8); } });
   const side = fmat(facadeTex(5, 2, {base: '#2FB39A', frame: '#1C6F60', glass1: '#E9FBF6', glass2: '#9ED9CB', lit: .5}), {r: .6});
   fbox(6.4, 3.6, 5.2, fmat(doors, {r: .6}), side, mat('#4CC6AE'), 0, 1.8, -.6, neu);
-  box(6.6, .7, 1.2, mat('#C9C2B4', {r: .9}), 0, .35, 2.6, neu); box(6.6, .08, .1, mat('#FFC94A'), 0, .72, 3.2, neu);
-  [[-2.4, 2.7], [-1.6, 2.6], [-2, 2.65]].forEach(([x, z], i) => box(.7, .6, .7, mat('#E3A93F', {r: .8}), x, 1 + (i === 2 ? .6 : 0), z, neu));
+  box(1.9, .02, 1.5, mat('#CFC8BB', {r: .9}), 0, .01, 2.75, neu);   // the middle gate stays shut: just an empty concrete pad in front of it
+  // the north gate stands open: the delivery carts from production drive in here off the cart path
+  plane(1.8, 2.62, new THREE.MeshBasicMaterial({color: '#010403', toneMapped: false}), -2.05, 1.31, 2.006, neu); plane(1.5, .07, mat('#FFE3AE', {basic: true}), -2.05, 2.48, 2.008, neu);
+  box(1.95, .22, .3, mat('#1C6F60', {r: .5}), -2.05, 2.73, 2.12, neu); box(1.9, .02, 1.5, texM(brightTex, 1.9, 1.5, 1.4, {r: .75}), -2.05, .01, 2.75, neu);
+  // the van's gate (south): a roller shutter in front of a dark opening, a roll box above, an asphalt apron in front
+  plane(1.8, 2.62, new THREE.MeshBasicMaterial({color: '#010403', toneMapped: false}), 2.05, 1.31, 2.006, neu);
+  const slats = canvasTex(128, 192, (g, w, h) => { for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#DCF5EF' : '#C2ECE2'; g.fillRect(0, i * 16, w, 16); g.fillStyle = 'rgba(28,111,96,.35)'; g.fillRect(0, i * 16 + 14, w, 2); } });
+  VAN_GATE = grp(2.05, 2.62, 2.012, neu); plane(1.8, 2.62, new THREE.MeshStandardMaterial({map: slats, roughness: .6}), 0, -1.31, 0, VAN_GATE);
+  box(1.95, .22, .3, mat('#1C6F60', {r: .5}), 2.05, 2.73, 2.12, neu); box(1.9, .02, 1.5, texM(asphaltTex, 1.9, 1.5, 6), 2.05, .01, 2.75, neu);
   sign(u, true, 5.3, 0, 4.45, 1.9, neu, 1.05);
   BUILD.push({u, old, neu}); }
 
@@ -662,7 +736,35 @@ function buildPath(u, rs, extra = [], style = 'marble') {
 const WALK = [-50, 50, 10.4, 13.2];
 buildPath(0, [[2.6, 4.1, 6.2, 10.5]], [[4.1, 14.4, 7.1, 9.7], WALK], 'carpet');
 buildPath(1, [[4.1, 14.4, 7.1, 9.7], [12.6, 14.4, 5.4, 10.5]], [[2.6, 4.1, 6.2, 10.5], WALK], 'carpet');
-buildPath(5, [[26.4, 29.5, -18.25, -16.75], [28, 29.5, -28.25, -16.75], [26.3, 29.5, -28.25, -26.75]], [], 'warm');
+buildPath(5, [[26.4, 31.0, -18.25, -16.75], [28, 29.5, -26.2, -16.75], [26.3, 29.5, -26.2, -24.7]], [[30.95, 33.5, -70, 13]], 'warm');
+// ---- the openings: steps for people, ramps for carts and cars
+{ const stoneM = curbM, rampM = mat('#CFC6B6', {r: .85}), tileM = (w, d) => texM(tileTex, w, d, 4), asphM = (w, d) => texM(asphaltTex, w, d, 6);
+  const step = (x0, x1, z0, z1, top) => box(x1 - x0, top, z1 - z0, stoneM, (x0 + x1) / 2, top / 2, (z0 + z1) / 2, scene, false);
+  // out of the marketing and sales doors onto the carpet, out of the bank onto the parking bay
+  step(2.6, 4.1, 7.0, 7.32, .22); step(12.6, 14.4, 7.0, 7.32, .22); step(22.0, 25.0, 7.0, 7.56, .22);
+  // HR: a step down off the plot and a tiled walkway to the sidewalk
+  step(27.5, 27.86, -8.2, -6.8, .23); box(3.14, .16, 1.4, tileM(3.14, 1.4), 29.43, .08, -7.5, scene, false);
+  // production and logistics: the carts roll down ramps off the plots
+  ramp('x', 27.36, 28.4, -18.25, -16.75, .31, .14, rampM); ramp('x', 27.36, 28.4, -26.2, -24.7, .31, .14, rampM);
+  // logistics: the van rolls down a ramp off the plot from its gate; the driveway itself is below (old and new)
+  ramp('x', 27.36, 28.3, -30.65, -28.5, .31, .15, rampM);
+  // finance: the parking bay runs straight on to the sloping sidewalk, no curb in between
+  box(13.2, .15, .32, tileM(13.2, .32), 22.6, .075, 10.42, scene, false);
+  // the tower plaza: the car in and out over ramps down into the road
+  [[-17.6, -13.2], [-25.0, -20.8]].forEach(([x0, x1]) => ramp('z', x0, x1, 13.0, 13.65, .165, .045, asphM(x1 - x0, .65)));
+  [[-18.7, -15.6], [-22.8, -20.2]].forEach(([x0, x1]) => ramp('z', x0, x1, 9.85, 10.5, .03, .165, tileM(x1 - x0, .65)));
+}
+// ---- the logistics van's driveway, from the south gate to the sidewalk: a cracked old one before the upgrade, asphalt after
+let OLD_VAN = null;
+{ const neu = grp(), old = grp(), z0 = -30.65, z1 = -28.5, zc = (z0 + z1) / 2, w = z1 - z0;
+  box(2.7, .15, w, texM(asphaltTex, 2.7, w, 6), 29.65, .075, zc, neu, false);
+  box(2.7, .15, w, texM(crackTex, 2.7, w, 2.6, {r: 1}), 29.65, .075, zc, old, false); box(1.85, .02, w, texM(crackTex, 1.85, w, 2.6, {r: 1}), 26.5, .31, zc, old, false);
+  // the old van, as big as the new one: parked on the driveway with its nose over the sidewalk, in everybody's way
+  const ov = grp(31.0, .15, zc + .05, old); ov.scale.setScalar(1.25); OLD_VAN = ov;
+  box(2.2, 1.5, 1.3, mat('#D9D1BF', {r: .9}), -.4, 1.05, 0, ov); box(1.1, 1.1, 1.3, mat('#A79E8A', {r: .9}), 1.25, .85, 0, ov); box(.06, .6, 1.1, mat('#9FB0B8', {r: .3}), 1.81, 1.05, 0, ov);
+  box(.7, .4, .02, mat('#9C7A52', {r: 1}), -1.0, .75, .656, ov); box(.4, .3, .02, mat('#9C7A52', {r: 1}), .2, 1.4, -.656, ov);   // rust patches
+  [[-1.1, .66], [-1.1, -.66], [1.2, .66], [1.2, -.66]].forEach(([x, z]) => { const wh = cyl(.3, .3, .2, dark, x, .3, z, ov, 14); wh.rotation.x = Math.PI / 2; });
+  neu.visible = false; CONN.push({u: 5, neu, old}); }
 const cableM = mat('#262A3A', {r: .4, m: .3}), woodM = mat('#8B6A4A', {r: 1});
 function qcurve(a, b, sag) { const m = a.clone().lerp(b, .5); m.y -= sag; return new THREE.QuadraticBezierCurve3(a, m, b); }
 function at(group, lx, ly, lz) { const o = new THREE.Object3D(); group.add(o); o.position.set(lx, ly, lz); group.updateMatrixWorld(true); return o.getWorldPosition(new THREE.Vector3()); }
@@ -841,6 +943,8 @@ const kCoin = cyl(.08, .08, .04, mat('#FFC94A', {r: .3, m: .7}), 0, 0, 0, BUILD[
 function groundY(x, z) {
   if (PLOT.some(([px, pz]) => x > px - .05 && x < px + 7.05 && z > pz - .05 && z < pz + 7.05)) return .3;
   if (x < -12 && z < 10.5) return .02;
+  if (x > 16 && x < 29.2 && z > 10.5 && z < 13) return dropH('z', 16.0, 29.2, 10.5, 13.0, 2.0, x, z);   // the finance forecourt slopes to the road
+  if (x > 31 && x < 33.5 && z > -31.4 && z < -27.75) return dropH('x', 31, 33.5, -31.4, -27.75, .9, x, z);   // so does the van crossing
   if ((z > 10.5 && z < 13 && x < 33.5) || (x > 31 && x < 33.5 && z < 13) || (z > 19 && z < 21.5) || (x > 39.5 && x < 42)) return .16;
   return .11;
 }
@@ -854,13 +958,15 @@ for (let u = 1; u < 6; u++) WALKS.push([ARR[u - 1] + 2.2, ARR[u], STOP_S[u - 1],
 WALKS.push([ARR[5] + 2.2, ARR[5] + 11, STOP_S[5], STOP_S[5] + 34]);
 const smooth = k => k * k * (3 - 2 * k);
 function engS(t) { let s = WALKS[0][2]; for (const [t0, t1, s0, s1] of WALKS) { if (t >= t1) s = s1; else if (t >= t0) { const k = (t - t0) / (t1 - t0); return s0 + (s1 - s0) * (k * .55 + smooth(k) * .45); } } return s; }
-const SPOT = [[3.35, 6.55], [15.3, 7.0], [21.0, 6.75], [28.6, -6.2], [28.7, -15.2], [28.85, -29.3]].map(([x, z]) => new THREE.Vector3(x, .3, z));
+const ZAP_PT = new THREE.Vector3(30.4, .16, -27.4);   // where the logistics android stands to zap the old van
+const SPOT = [[3.35, 6.55], [15.3, 7.0], [21.0, 6.75], [28.6, -6.2], [28.7, -15.2], [28.9, -31.7]].map(([x, z]) => new THREE.Vector3(x, .3, z));
 const engineer = human({top: '#3A4870', jacket: '#34405E', pants: '#5A6375', helmet: '#FFFFFF', pony: true, hair: '#4A3122', tablet: true, stripes: true, skin: SKIN[0], iris: '#3E6E9A', scale: 1.42});
 const andr = PROC.map((_, u) => { const a = android(u); TOOLS[u](a.tool); return a; });
 // every android reports what got better (illustrative numbers, same example business as the cards)
 const BUBS = TX.bubs
   .map((list, u) => list.map(txt => bubble(txt, ['#FF6B4A', '#4D6BFF', '#E3A93F', '#7F93F5', '#5B5F6E', '#2FB39A'][u])));
 scene.remove(BUBS[2][0]); BUBS[2][0] = richBubble(TX.profitTwo, '#E3A93F', 1.25, 'happy');
+const POOF = (() => { const g = grp(); const parts = []; for (let i = 0; i < 22; i++) { const s = glow(i % 3 ? '#FFC94A' : '#FFFFFF', .6, 0, 0, 0, g, 0, 0, 1); s.userData.v = new THREE.Vector3(rnd() - .5, rnd() * .9 + .2, rnd() - .5).normalize().multiplyScalar(1.8 + rnd() * 2); parts.push(s); } const ring = mesh(new THREE.TorusGeometry(1, .07, 8, 40), mat('#FFC94A', {basic: true, t: true, o: .8}), 0, 0, 0, g, false); ring.rotation.x = Math.PI / 2; g.visible = false; return {g, parts, ring}; })();   // the old van vanishing
 const BURST = PROC.map(() => { const g = grp(); const parts = []; for (let i = 0; i < 30; i++) { const s = glow(i % 3 ? '#FFC94A' : '#FFFFFF', .7, 0, 0, 0, g, 0, 0, 1); s.userData.v = new THREE.Vector3(rnd() - .5, rnd() * .9 + .2, rnd() - .5).normalize().multiplyScalar(3 + rnd() * 3); parts.push(s); } const ring = mesh(new THREE.TorusGeometry(1, .08, 8, 48), mat('#FFC94A', {basic: true, t: true, o: .8}), 0, 0, 0, g, false); ring.rotation.x = Math.PI / 2; g.visible = false; return {g, parts, ring}; });
 const LOOKS = [
   {style: 'short', top: '#FF8A70', jacket: null, hair: '#3B2A20', pants: '#3A4256'}, {style: 'long', top: '#FFFFFF', jacket: '#6FBF8B', hair: '#8A5A2B', pants: '#2C43C4', iris: '#3A7A4A'},
@@ -886,8 +992,14 @@ const ESC_S = [[9.4, 15.3, 7.0], [10.1, 14.9, 6.0], [10.8, 14.0, 5.75], [15.7, 1
 function car(color) { const g = grp(); const b = mat(color, {r: .3, m: .4}); box(2.4, .55, 1.15, b, 0, .5, 0, g); box(1.3, .5, 1.05, b, -.15, 1.0, 0, g); box(1.32, .38, 1.07, mat('#BFD6EA', {r: .1, m: .4}), -.15, 1.0, 0, g); [[-.8, .52], [-.8, -.52], [.8, .52], [.8, -.52]].forEach(([x, z]) => { const w = cyl(.25, .25, .16, dark, x, .25, z, g, 14); w.rotation.x = Math.PI / 2; }); const hl = [-.38, .38].map(z => { sph(.07, mat('#FFF6D8', {basic: true}), 1.2, .55, z, g, 8, false); return glow('#FFE7A8', 1.2, 1.45, .55, z, g, 0, .9, 1.8); }); [-.38, .38].forEach(z => sph(.06, mat('#FF3B30', {basic: true}), -1.2, .55, z, g, 8, false)); g.scale.setScalar(1.5); g.visible = false; return {g, hl}; }
 const CARS = [0, 1].map(ri => [...Array(6)].map((_, k) => car(['#FF6B4A', '#4D6BFF', '#E9ECF2', '#2FB39A', '#FFC94A', '#8FA2FF', '#5B5F6E'][(k * 2 + ri * 3) % 7])));
 const VAN = grp(); { const Wm = mat('#FFFFFF', {r: .5}); box(2.2, 1.5, 1.3, Wm, -.4, 1.05, 0, VAN); box(1.1, 1.1, 1.3, mat('#2FB39A'), 1.25, .85, 0, VAN); box(.06, .6, 1.1, mat('#DCF5EF', {basic: true}), 1.81, 1.05, 0, VAN); box(2.24, .4, 1.32, mat('#2FB39A'), -.4, 1.2, 0, VAN); [[-1.1, .66], [-1.1, -.66], [1.2, .66], [1.2, -.66]].forEach(([x, z]) => { const w = cyl(.3, .3, .2, dark, x, .3, z, VAN, 14); w.rotation.x = Math.PI / 2; }); glow('#FFE7A8', 1.3, 2, .7, .4, VAN, 0, .9, 1.8); glow('#FFE7A8', 1.3, 2, .7, -.4, VAN, 0, .9, 1.8); VAN.scale.setScalar(1.25); VAN.visible = false; }
+// turn signals: amber lamps at the corners; the left ones (the van's -z side) blink before it turns left on to the road
+const VAN_BLINK = (() => { const on = new THREE.MeshBasicMaterial({color: '#FF9A1A', toneMapped: false}), off = mat('#8A5A1E', {r: .5}), lamps = [];
+  [[1.82, .62, -.55], [-1.52, .7, -.6], [1.82, .62, .55], [-1.52, .7, .6]].forEach(([x, y, z], i) => { const m = box(.05, .12, .16, off, x, y, z, VAN, false); if (i < 2) lamps.push(m); });
+  const glows = [[1.95, .62, -.55], [-1.62, .7, -.6]].map(([x, y, z]) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, color: '#FFA83A', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false})); s.scale.setScalar(.7); s.position.set(x, y, z); VAN.add(s); return s; });
+  return lit => { lamps.forEach(m => m.material = lit ? on : off); glows.forEach(s => s.material.opacity = lit ? .9 : 0); }; })();
 const CARTS = [0, 1].map(i => { const g = grp(); box(1, .12, .7, poleM, 0, .32, 0, g); [[-.35, .3], [-.35, -.3], [.35, .3], [.35, -.3]].forEach(([x, z]) => { const w = cyl(.12, .12, .08, dark, x, .14, z, g, 10); w.rotation.x = Math.PI / 2; }); if (i) { box(.9, .3, .55, mat('#FF6B4A'), 0, .55, 0, g); box(.9, .35, .14, mat('#FF8A70'), 0, .85, -.2, g); } else box(.6, .5, .5, mat('#E3A93F'), 0, .64, 0, g); g.visible = false; return g; });
-const CART_PATH = [[26.6, -17.5], [28.75, -17.5], [28.75, -27.5], [26.5, -27.5]];
+const CART_PATH = [[24.6, -17.5], [28.75, -17.5], [28.75, -25.45], [24.6, -25.45]];   // out of production, into the open north gate of logistics
+const cartY = x => x < 27.36 ? .32 : x < 28.4 ? .31 - (x - 27.36) / 1.04 * .18 : .13;   // on the plots, down the ramps, along the path
 
 // ---------------------------------------------------------------- the owner: first an empty till, then a big stack of money
 const OW1 = 0, OW2 = ARR[5] + 8.2;
@@ -920,7 +1032,7 @@ const SUPER = (() => {
   [[-.1, .45], [-.1, -.45], [-1.25, .45], [-1.25, -.45]].forEach(([x, z]) => box(.18, .5, .6, mat('#1C1D22', {r: .6}), x, 1.42, z, g));
   mesh(panelGeo([[.9, 1.2, -W], [.9, 1.2, W], [.6, 1.44, W - .05], [.6, 1.44, -W + .05]]), mat('#B9D6E6', {r: .05, m: .3, t: true, o: .45, ds: true}), 0, 0, 0, g, false);
   [-1, 1].forEach(s2 => { mesh(sideGeo([[-2.6, 0], [-1.75, 0], [-2.05, .32], [-2.45, .3]], .55, .02), red, 0, 1.12, s2 * .45, g); box(4.6, .025, .02, cyan, -.1, .64, s2 * 1.02, g, false); });
-  box(.04, .05, 1.9, mat('#FFFFFF', {basic: true}), 2.79, .9, 0, g, false); [-.7, 0, .7].forEach(z => glow('#FFFFFF', .9, 2.95, .9, z, g, .25, .9, 1.6));
+  box(.04, .05, 1.9, mat('#FFFFFF', {basic: true}), 2.79, .9, 0, g, false); const hl = [-.7, 0, .7].map(z => glow('#FFFFFF', .9, 2.95, .9, z, g, .25, .9, 1.6));
   box(.04, .06, 1.9, mat('#FF2A2A', {basic: true}), -2.78, 1.04, 0, g, false); glow('#FF3B30', 1.4, -2.9, 1.04, 0, g, .1, .7, 1.5);
   const thr = [-.5, .5].map(z => { const r2 = cyl(.15, .15, .1, mat('#C9CED8', {m: .8, r: .2}), -2.8, .72, z, g, 16); r2.rotation.z = Math.PI / 2; cyl(.1, .1, .02, cyan, -2.86, .72, z, g, 14, false).rotation.z = Math.PI / 2; return glow('#5BE7FF', 1.2, -2.95, .72, z, g, 0, 0, 1); });
   const wheels = [[-1.75, 1.0], [-1.75, -1.0], [1.65, 1.0], [1.65, -1.0]].map(([x, z]) => {
@@ -929,7 +1041,7 @@ const SUPER = (() => {
     const pad = mesh(G('pad', () => new THREE.CircleGeometry(.3, 20)), cyan, 0, .2, 0, w, false); pad.rotation.x = Math.PI / 2; pad.visible = false;
     const pg = glow('#5BE7FF', 1.6, 0, 0, 0, w, 0, 0, 1); return {w, pad, pg}; });
   glow('#FF3B4A', 5, 0, .12, 0, g, 0, .45, 1.1);
-  g.userData = {wheels, thr}; g.scale.setScalar(SCAR); g.visible = false; return g;
+  g.userData = {wheels, thr, hl}; g.scale.setScalar(SCAR); g.visible = false; return g;
 })();
 const TRAIL = [...Array(14)].map((_, i) => { const s = glow(i % 2 ? '#5BE7FF' : '#FFFFFF', 1, 0, 0, 0, scene, 0, 0, 1); s.visible = false; return s; });
 const FLASH = glow('#FFFFFF', 1, 0, 0, 0, scene, 0, 0, 1); FLASH.visible = false;
@@ -1148,11 +1260,12 @@ function ownerUpdate(t, dt) {
           const shift = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).multiplyScalar(-v.x * hw * m).add(new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1).multiplyScalar((-.42 - v.y) * hh * m));
           SUPER.position.copy(BWn).add(shift).sub(FLY_PIV.clone().multiplyScalar(sc).applyQuaternion(SUPER.quaternion)).addScaledVector(DIR, 80 * smooth(Math.min(1, a * 5)));
         }
-        SUPER_GLOWS.forEach(sp2 => sp2.visible = a < .3); if (SUPER.userData.sh !== a > 0) { SUPER.userData.sh = a > 0; SUPER.traverse(o => { if (o.isMesh) o.castShadow = !(a > 0); }); }
+        // the headlights are off for the whole flight; in the dive the other glows tuck away and the car casts no shadow
+        SUPER_GLOWS.forEach(sp2 => sp2.visible = a < .3 && !SUPER.userData.hl.includes(sp2)); if (SUPER.userData.sh !== a > 0) { SUPER.userData.sh = a > 0; SUPER.traverse(o => { if (o.isMesh) o.castShadow = !(a > 0); }); }
         if (fly > FLY_END) SUPER.visible = false;
       }
     } else { SUPER.rotation.set(0, SUPER.rotation.y, 0); SUPER.scale.setScalar(SCAR); SUPER.userData.wheels.forEach(W => W.w.visible = true); }
-    if (fly <= 1.0) SUPER_GLOWS.forEach(sp2 => sp2.visible = true);
+    if (fly <= 1.0) SUPER_GLOWS.forEach(sp2 => sp2.visible = !(fly > .3 && SUPER.userData.hl.includes(sp2)));   // the headlights go off just after take-off
     bumperCover(fly);
     ud.wheels.forEach(W => { W.w.rotation.x = fold * Math.PI / 2; W.pad.visible = fold > .3; W.pg.material.opacity = fold * (.7 + .3 * Math.sin(t * 20)); W.pg.scale.setScalar(1.6 * fold); });
     ud.thr.forEach(g2 => { g2.material.opacity = nose * (.8 + .2 * Math.sin(t * 30)); g2.scale.setScalar(1.2 + nose * 1.6); });
@@ -1226,13 +1339,42 @@ function ownerUpdate(t, dt) {
 }
 
 // ---------------------------------------------------------------- traffic schedule
-function vanPose(t) {   // the delivery van leaves the logistics yard once the engineer has walked on
-  if (!(t > POP[5] + 5 && t < END)) return null;
-  const k = ((t - POP[5] - 5) / 16) % 1;
-  if (k < .1) return [29.25 + 8.75 * (k / .1), -30.85, 0];
-  if (k < .5) return [38, -30.85 - (k - .1) / .4 * 43.15, Math.PI / 2];
-  if (k < .9) return [35, -74 + (k - .5) / .4 * 43.15, -Math.PI / 2];
-  return [35 - 5.75 * ((k - .9) / .1), -30.85, Math.PI];
+// the delivery van lives in the logistics warehouse: once the engineer has walked on, the south gate rolls up, the van drives
+// out down the driveway and away along the road, comes back, drives in, and the gate rolls down (one round every 24 s)
+// the first time it waits at the sidewalk edge until the owner's new car has gone by on the road
+const VAN_Z = -29.55, VAN_IN = 23.4, VAN_PEEK = 25.3, VAN_T = 30, vanT0 = () => POP[5] + 1.5;   // VAN_PEEK: just its nose out of the gate
+const VAN_OUT = new THREE.CatmullRomCurve3([V3(VAN_PEEK, VAN_Z), V3(28.5, VAN_Z), V3(31, VAN_Z), V3(33.4, VAN_Z), V3(36.2, -30.7), V3(38, -33.6), V3(38, -40), V3(38, -76)]);
+let VAN_GO0 = -1;
+function vanGo(cycle) {   // seconds into the round when the van pulls out on to the road
+  if (cycle > 0) return 4.0;
+  if (VAN_GO0 < 0) { let tp = OW2; const p = new THREE.Vector3(); for (; tp < OW2 + 40; tp += .05) { const sp = superPose(tp); if (sp) { sp[0].getPointAt(sp[1], p); if (p.z > -22) break; } }
+    VAN_GO0 = Math.min(9, Math.max(4.0, tp + .2 - vanT0())); }
+  return VAN_GO0;
+}
+const VAN_BACK = new THREE.CatmullRomCurve3([V3(35, -76), V3(35, -40), V3(35, -33.2), V3(34.3, -30.4), V3(32.6, VAN_Z), V3(28.5, VAN_Z), V3(VAN_IN, VAN_Z)]);
+const vanEase = k => (k < .25 ? 2 * k * k : k - .125) / .875;   // gathers speed, then steady
+const vanS = t => t > vanT0() && t < END ? (t - vanT0()) % VAN_T : -1;
+const vanY = x => x < 27.36 ? .32 : x < 28.3 ? .31 - (x - 27.36) / .94 * .16 : x < 31 ? .15 : x < 33.5 ? .16 - (x - 31) / 2.5 * .11 : .045;   // plot, ramp, driveway, sloping sidewalk, road
+function vanPose(t) {
+  const s = vanS(t); if (s < 0) return null;
+  const go = vanGo(Math.floor((t - vanT0()) / VAN_T)), at = x => [x, VAN_Z, 0, vanY(x)];
+  if (s < 1.2) return at(VAN_IN);   // inside, while the gate rolls up
+  if (s < 3.2) return at(VAN_IN + (VAN_PEEK - VAN_IN) * smooth((s - 1.2) / 2));   // noses slowly out of the gate
+  if (s < go) return at(VAN_PEEK);   // waits there, blinking left, until the road is clear
+  if (s >= go + 8 && s < 17.5) return null;   // away down the road
+  let c = VAN_OUT, u;
+  if (s < go + 8) u = vanEase((s - go) / 8);
+  else { c = VAN_BACK; u = s < 25 ? 1 - vanEase(1 - (s - 17.5) / 7.5) : 1; }
+  const p = c.getPointAt(u), tg = c.getTangentAt(Math.min(.999, Math.max(.001, u)));
+  return [p.x, p.z, Math.atan2(-tg.z, tg.x), vanY(p.x)];
+}
+function vanGate(t) {   // how far the south gate is rolled up: open for the way out, closed behind it, open again for the way in
+  const s = vanS(t), cl = v => Math.min(1, Math.max(0, v)); if (s < 0) return 0; const go = vanGo(Math.floor((t - vanT0()) / VAN_T));
+  return cl(s / 1.2) * (1 - cl((s - go - 1.8) / 1.2)) + cl((s - 21.9) / 1.2) * (1 - cl((s - 25.3) / 1.2));
+}
+function vanBlink(t) {   // the left turn signal: from when the van has nosed out until it has turned on to the road
+  const s = vanS(t); if (s < 0) return false; const go = vanGo(Math.floor((t - vanT0()) / VAN_T));
+  return s > 2.6 && s < go + 2.8 && Math.sin(t * Math.PI * 3) > 0;
 }
 const TRAFFIC_V = 6.5, ROADS = [[[-128, 17.5], [38, 17.5], [38, -72]], [[35, -72], [35, 14.5], [-128, 14.5]]];
 const TRIPS = [];
@@ -1350,6 +1492,12 @@ function update(t, dt, G0) {
   if (wobble) { wobble.rotation.z = Math.sin(t * 1.7) * .03 + .02; wobble.rotation.x = Math.sin(t * 1.3 + 1) * .02; }
   { const ct = t * 2.5; kiosk.arms[1].sh.rotation.x = -1.1 + Math.sin(ct * 2) * .15; kiosk.arms[0].sh.rotation.x = -1.0 + Math.cos(ct * 2) * .12; kiosk.arms.forEach(A => A.el.rotation.x = -.8); kiosk.head.rotation.x = .35; animate(kiosk, dt, 0, t, {arms: true}); const k = (ct % 1); kCoin.position.set(.35 - k * .6, 1.32 + Math.sin(k * Math.PI) * .25, 1.38); }
   CONN.forEach(c => { const k = t - POP[c.u]; c.neu.visible = k > .25; c.old.visible = k < .45; c.neu.position.y = 0; });
+  {   // the logistics android's wand: the old van spins, shrinks and is gone in a burst of sparks
+    const zk = t - (ARR[5] + 1.1), k = Math.min(1, Math.max(0, zk) / .35);
+    OLD_VAN.visible = zk < .35; OLD_VAN.scale.setScalar(1.25 * (1 - smooth(k))); OLD_VAN.rotation.y = k * 1.4; OLD_VAN.position.y = .15 + k * .5;
+    POOF.g.visible = zk > 0 && zk < 1.4;
+    if (POOF.g.visible) { POOF.g.position.set(OLD_VAN.position.x, 1.3, OLD_VAN.position.z); POOF.parts.forEach(s => { s.position.copy(s.userData.v).multiplyScalar(ease(zk / 1.1)); s.position.y -= zk * zk; s.material.opacity = Math.max(0, 1 - zk / 1.3); }); POOF.ring.scale.setScalar(.4 + zk * 3.5); POOF.ring.material.opacity = Math.max(0, .8 - zk / 1.4); }
+  }
   const m = BUILD[0].extra; m.blink.visible = m.bl.visible = Math.sin(t * 4) > 0; drawLed(t, t > POP[0]);
   smokeOld.forEach((s, i) => { const k = ((t * .35 + i / 7) % 1); s.position.set(s.userData.at[0] + k * .8, s.userData.at[1] + k * 2.2, s.userData.at[2]); s.scale.setScalar(.6 + k * 1.4); s.material.opacity = .45 * (1 - k); });
   smokeNew.forEach((s, i) => { const k = ((t * .3 + i / 7) % 1); s.position.set(s.userData.at[0] + k * 1.2, s.userData.at[1] + k * 3, s.userData.at[2] - k * .4); s.scale.setScalar(.8 + k * 2.2); s.material.opacity = .85 * (1 - k); });
@@ -1369,8 +1517,13 @@ function update(t, dt, G0) {
   // androids
   andr.forEach((a, u) => {
     const disp = ARR[u] + .1, arrive = disp + 1.1;
-    let x, z, dx = 0, dz = 0, mv = 0, inside = false;
+    let x, z, dx = 0, dz = 0, mv = 0, inside = false, face = null;
     if (t < disp) { const ahead = ARR.reduce((n, A, j) => n + (j < u ? smooth(Math.min(1, Math.max(0, (t - A - .1) / 1.1))) : 0), 0); const off = 1.8 + 1.4 * (u - ahead); const q = pathAt(es - off), q2 = pathAt(engS(t - .05) - off); x = q.x; z = q.z; inside = es - off < -.25; dx = (q.x - q2.x) / .05; dz = (q.z - q2.z) / .05; mv = Math.hypot(dx, dz); }
+    else if (u === 5 && t < ARR[5] + 3.8) {   // logistics: first up to the old van, zap it away with the wand, then on to its place
+      const q = pathAt(STOP_S[u] - 1.8), k1 = smooth(Math.min(1, (t - disp) / .7)), k2 = smooth(Math.max(0, (t - ARR[5] - 2.6) / 1.2));
+      x = q.x + (ZAP_PT.x - q.x) * k1 + (SPOT[u].x - ZAP_PT.x) * k2; z = q.z + (ZAP_PT.z - q.z) * k1 + (SPOT[u].z - ZAP_PT.z) * k2;
+      if (k1 < 1) { dx = ZAP_PT.x - q.x; dz = ZAP_PT.z - q.z; mv = 2.4; } else if (k2 > 0 && k2 < 1) { dx = SPOT[u].x - ZAP_PT.x; dz = SPOT[u].z - ZAP_PT.z; mv = 2.4; } else if (k2 === 0) face = [.6, -2.1];
+    }
     else if (t < arrive) { const k = smooth((t - disp) / 1.1); const q = pathAt(STOP_S[u] - 1.8); x = q.x + (SPOT[u].x - q.x) * k; z = q.z + (SPOT[u].z - q.z) * k; dx = SPOT[u].x - q.x; dz = SPOT[u].z - q.z; mv = 2.4; }
     else { x = SPOT[u].x; z = SPOT[u].z; }
     a.g.visible = !inside;
@@ -1381,7 +1534,7 @@ function update(t, dt, G0) {
       if (l2 >= tr[0][0] && l2 <= tEnd && ARR[0] + 1.7 + lp2 * P + tr[0][0] > POP[u] + .3) { const [px, pz, vx, vz] = track(tr, l2); x = px; z = pz; dx = vx; dz = vz; mv = Math.hypot(vx, vz); if (u === 1) a.g.visible = !(l2 > 10.85 && l2 < 15.7); }
     }
     a.g.position.set(x, groundY(x, z), z);
-    const meet = u === 2 && t > OW2 + SH2 + 4.6 && t < OW2 + SH2 + 9.2; if (mv > .1) turn(a, dx, dz, dt); else if (meet) turn(a, 1, 0, dt); else turn(a, u < 3 ? 0 : 1, u < 3 ? 1 : 0, dt);
+    const meet = u === 2 && t > OW2 + SH2 + 4.6 && t < OW2 + SH2 + 9.2; if (mv > .1) turn(a, dx, dz, dt); else if (face) turn(a, face[0], face[1], dt); else if (meet) turn(a, 1, 0, dt); else turn(a, u < 3 ? 0 : 1, u < 3 ? 1 : 0, dt);
     const wk = t - ARR[u] - .8; const up = wk > 0 && wk < 1.6 ? smooth(Math.min(1, wk / .3)) * (wk > 1.3 ? 1 - smooth((wk - 1.3) / .3) : 1) : 0;
     const flick = up > 0;
     if (flick) { a.arms[1].sh.rotation.x = -2.6 * up + Math.sin(wk * 14) * .15 * up; a.arms[1].sh.rotation.z = -.2 * up; a.arms[1].el.rotation.x = -.15; }
@@ -1407,8 +1560,9 @@ function update(t, dt, G0) {
   exits.forEach((h, i) => { const ll = loopTime(t, ARR[0] + 1.7 + 13.4 + (i % 2) * 1.6, i >> 1, 0, 23.0); const on = ll !== null && t > POP[1] + 1 && t < END; h.g.visible = on; if (!on) return; const [x, z, vx, vz] = track(EXITR, ll); h.g.position.set(x, groundY(x, z), z); const sp = Math.hypot(vx, vz); turn(h, vx, vz, dt); animate(h, dt, sp, t); });
   CARS.forEach(pool => pool.forEach(c => c.g.visible = false));
   TRIPS.forEach(tr => { const s = (t - tr.ts) * TRAFFIC_V; if (s < 0 || s > tr.L) return; const c = CARS[tr.ri][tr.k % 6]; const R = ROADS[tr.ri]; const [x, z] = routeAt(R, s), [xa, za] = routeAt(R, Math.max(0, s - 1.4)), [xb, zb] = routeAt(R, Math.min(tr.L, s + 1.4)); c.g.visible = true; c.g.position.set(x, .06, z); c.g.rotation.y = Math.atan2(-(zb - za), xb - xa); });
-  CARTS.forEach((c, i) => { const on = t > POP[5] + .5 && t < END; c.visible = on; if (!on) return; const k = ((t / 7) + i / 2) % 1; const segs = CART_PATH.length - 1; const f = k * segs, j = Math.min(segs - 1, Math.floor(f)), r = f - j; const a = CART_PATH[j], b = CART_PATH[j + 1]; c.position.set(a[0] + (b[0] - a[0]) * r, .1, a[1] + (b[1] - a[1]) * r); c.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]) - Math.PI / 2; });
-  { const vp = vanPose(t); VAN.visible = !!vp; if (vp) { VAN.position.set(vp[0], .05, vp[1]); VAN.rotation.y = vp[2]; } }
+  CARTS.forEach((c, i) => { const on = t > POP[5] + .5 && t < END; c.visible = on; if (!on) return; const k = ((t / 7) + i / 2) % 1; const segs = CART_PATH.length - 1; const f = k * segs, j = Math.min(segs - 1, Math.floor(f)), r = f - j; const a = CART_PATH[j], b = CART_PATH[j + 1]; const cx = a[0] + (b[0] - a[0]) * r; c.position.set(cx, cartY(cx), a[1] + (b[1] - a[1]) * r); c.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]) - Math.PI / 2; });
+  { const vp = vanPose(t); VAN.visible = !!vp; if (vp) { VAN.position.set(vp[0], vp[3], vp[1]); VAN.rotation.y = vp[2]; } VAN_GATE.scale.y = 1 - .96 * vanGate(t); VAN_BLINK(vanBlink(t)); }
+  PROD_GATE.scale.y = 1 - .96 * Math.min(1, Math.max(0, (t - POP[5] + .4) / 1.0));   // production opens its gate for the carts as logistics is upgraded
   // speech bubbles never leave the frame
   cam.updateMatrixWorld();
   const hw = (cam.right - cam.left) / 2 / cam.zoom, hh = (cam.top - cam.bottom) / 2 / cam.zoom;
@@ -1419,12 +1573,12 @@ function update(t, dt, G0) {
 
 // ================================================================ loop
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let clockT = 0, visible = true, prev = performance.now(), frozen = false, ended = false;
+let clockT = 0, visible = true, seen = 1, prev = performance.now(), frozen = false, ended = false;
 // visits for the portal: the same anonymous browser number as site.js, no cookies
 const sent = {};
 const sendEvent = (kind, once) => { if (once && sent[kind]) return; sent[kind] = 1; let vid = ''; try { vid = localStorage.getItem('mg_vid') || ''; } catch {} if (!vid) return; fetch('/api/event', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({kind, vid})}).catch(() => {}); };
 const botOpen = () => { const b = document.getElementById('bot'); return !!b && !b.hidden; };   // while the consultant is open, the city waits
-new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(stage);
+new IntersectionObserver(es => { visible = es[0].isIntersecting; seen = es[0].intersectionRatio; }, {threshold: [0, .25, .45, .7, 1]}).observe(stage);
 const T_IMP = OW2 + SH2 + 10.2 + FLY_END, HOLD = T_IMP + .45;   // the car hits the screen
 // the end: the glass cracks, the shards fall away, a full panel opens from the impact point,
 // and the marketing android climbs out of the city into the panel next to the button
@@ -1495,7 +1649,9 @@ function revealPanel(animated) {
 function resetEnd() {
   crash(false); ended = false; HIDE_A0 = false; idleT = 0; stage.classList.remove('done'); Object.keys(DP).forEach(key => delete DP[key]); walkPh = 0;
   const e = $('#c3-end'); e.hidden = true; e.classList.remove('reveal'); e.style.clipPath = '';
-  $('#c3-autoN').textContent = '20'; $('#c3-endbox').classList.remove('on'); const f = $('#c3-fly'); f.hidden = true; f.classList.remove('landed');
+  $('#c3-autoN').textContent = '20'; $('#c3-endbox').classList.remove('on', 'gag'); const f = $('#c3-fly'); f.hidden = true; f.classList.remove('landed', 'gag');
+  gagT = -1; SHADES.visible = STICK.visible = false; TIPG.material.opacity = 0; DANCER.eyeG.visible = false; DANCER.happy.visible = true;
+  if (WASH.mode === 1) { WASH.mode = 2; WASH.t = 0; }
 }
 function showEnd(on) { if (on) { stage.classList.add('done'); revealPanel(false); $('#c3-endbox').classList.add('on'); ended = true; $('#c3-fly').hidden = false; finPlace(99); $('#c3-fly').classList.add('landed'); } else resetEnd(); }
 $('#c3-again').addEventListener('click', () => { clockT = 0; resetEnd(); sendEvent('replay'); });
@@ -1504,6 +1660,20 @@ $('#c3-restart').addEventListener('click', () => { clockT = 0; resetEnd(); sendE
 const R2 = new THREE.WebGLRenderer({canvas: $('#c3-dancer'), antialias: true, alpha: true}); R2.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); R2.outputEncoding = THREE.sRGBEncoding; R2.setClearColor(0x000000, 0);
 const dScene = new THREE.Scene(); dScene.add(new THREE.HemisphereLight('#FFF6EA', '#8C7A6A', .95)); { const k2 = new THREE.DirectionalLight('#FFFFFF', .9); k2.position.set(2, 5, 6); dScene.add(k2); }
 const DANCER = android(0); scene.remove(DANCER.g); dScene.add(DANCER.g); DANCER.g.position.set(0, 0, 0); DANCER.g.scale.setScalar(1); DANCER.wand.visible = false; DANCER.happy.visible = true; DANCER.eyeG.visible = false;
+// the finale gag: black sunglasses and a small silver flash stick (hidden until the countdown runs out)
+const GAG = {eyes: .3, reach: .3, glass: .75, show: .85, carry: 1.35, on: 1.8, down: 1.95, pocket: 2.4, stick: 2.8, raise: 3.3, glint: 3.6, flash: 3.75, white: 4.15, restart: 4.55};
+const SHADES = grp(0, 0, 0, DANCER.g); SHADES.visible = false;
+{ const L = mat('#08090C', {r: .1, m: .6}), F = mat('#040405', {r: .35}), S = mat('#FFFFFF', {basic: true, t: true, o: .6});
+  box(.66, .055, .06, F, 0, .09, 0, SHADES);   // the top bar
+  [-1, 1].forEach(s => { box(.27, .17, .045, L, s * .155, .02, 0, SHADES); const gl = plane(.035, .19, S, s * .155 - .05, .025, .024, SHADES); gl.rotation.z = -.6;   // a lens with a glint
+    const tg = grp(s * .32, .08, 0, SHADES); tg.rotation.y = s * .22; box(.03, .035, .42, F, 0, 0, -.21, tg); }); }
+const STICK = grp(0, -.02, 0, DANCER.arms[1].hand); STICK.visible = false;
+{ const Sv = mat('#E8ECF2', {r: .25, m: .3, e: '#3A3F48'}); cyl(.022, .022, .46, Sv, 0, .16, 0, STICK, 12); cyl(.03, .03, .16, mat('#16171C', {r: .4}), 0, -.01, 0, STICK, 12); cyl(.036, .026, .05, Sv, 0, .41, 0, STICK, 12); sph(.03, mat('#EAF6FF', {basic: true}), 0, .44, 0, STICK, 12); }
+const TIPG = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, color: '#FFFFFF', transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, toneMapped: false})); TIPG.position.set(0, .45, 0); STICK.add(TIPG);
+// arm angles for the gag (shoulder x, z and elbow), found once with a small reach search and written down
+const GAGP = {breast: {x: -.51, z: -.96, e: -1.11}, show: {x: -1.8, z: -.39, e: -.24}, temple: {x: -2.1, z: .23, e: -.78}, pocket: {x: 1.17, z: .1, e: -1.52}, raise: {x: -1.27, z: .18, e: -1.14}, raise2: {x: -2.2, z: .16, e: -.16}};   // the right hand: into the breast pocket, out in front, at the temple, behind the hip, raised, a bit higher
+let gagT = -1;
+const WASH = {mode: 0, t: 0, x: 0, y: 0};   // 0 off, 1 the flash grows to full white, 2 the white fades and the film shows through
 const dCam = new THREE.PerspectiveCamera(30, 1, .1, 50); let dW = 0, dH = 0, FOOT = [.5, .9], BODY_H = .6, HAND = [.5, .1];
 function sizeDancer() {
   const sl = $('#c3-slot'), w = sl.offsetWidth, h = sl.offsetHeight; if (!w || !h) return false;
@@ -1548,6 +1718,11 @@ function dance(t, dt, mode, k) {
     walkPh += dt * 2.4 * 2.3; const p = walkPh; T.gy = Math.PI / 2 * cl(k * 5) * cl((1 - k) * 5);
     T.l0h = Math.sin(p) * .55; T.l1h = Math.sin(p + Math.PI) * .55; T.l0k = Math.max(0, Math.sin(p - .9)) * .9; T.l1k = Math.max(0, Math.sin(p + Math.PI - .9)) * .9;
     T.a0x = Math.sin(p + Math.PI) * .5; T.a1x = Math.sin(p) * .5; T.by = Math.abs(Math.cos(p)) * .05;
+  } else if (mode === 'gag') {   // the countdown ran out: sunglasses on, the stick out, raise it, flash
+    const g = k, arm = (i, p) => { T['a' + i + 'x'] = p.x; T['a' + i + 'z'] = p.z; T['e' + i] = p.e; };
+    if (g >= GAG.reach && g < GAG.down) arm(1, GAGP[g < GAG.show ? 'breast' : g < GAG.carry ? 'show' : 'temple']);   // one hand: the glasses come out of the breast pocket, are shown, go on
+    if (g >= GAG.on && g < GAG.on + .5) T.hx = .16 * Math.sin((g - GAG.on) / .5 * Math.PI);   // a cool little nod
+    if (g >= GAG.pocket) arm(1, GAGP[g < GAG.stick ? 'pocket' : g < GAG.raise ? 'raise' : 'raise2']);
   } else {
     const point = () => { if (col) { T.a1x = -.9; T.a1z = .45; T.hx = .35; } else { T.a1z = 1.45; T.hy = .45; } };
     if (ph < 2) { point(); T.e1 = Math.sin(beat * 2) * .08; T.a0x = -.35 + Math.sin(beat) * .25; T.a0z = -.15; T.by = Math.abs(Math.sin(beat)) * .06; }
@@ -1562,7 +1737,47 @@ function dance(t, dt, mode, k) {
   A.arms.forEach((Ar, i) => { Ar.sh.rotation.set(DP['a' + i + 'x'], 0, DP['a' + i + 'z']); Ar.sh.scale.y = DP['a' + i + 's']; Ar.el.rotation.x = DP['e' + i]; });
   A.legs.forEach((L, i) => { L.hip.rotation.x = DP['l' + i + 'h']; L.knee.rotation.x = DP['l' + i + 'k']; L.foot.rotation.x = -DP['l' + i + 'k'] * .35; });
   A.ring.scale.setScalar(1 + Math.sin(t * 4) * .15);
+  if (mode === 'gag') gagProps(k);
   R2.render(dScene, dCam);
+}
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), Q0 = new THREE.Quaternion(), TILT_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(.38, 0, -.12));
+function gagProps(g) {
+  const A = DANCER, cl = v => Math.min(1, Math.max(0, v)); A.g.updateMatrixWorld(true); A.g.getWorldQuaternion(_q2);
+  if (g >= GAG.eyes && g < GAG.on && !A.eyeG.visible) { A.eyeG.visible = true; A.happy.visible = false; }   // a serious look first
+  if (g >= GAG.on && A.eyeG.visible) A.eyeG.visible = false;   // then only the dark lenses
+  // the glasses: taken out of the breast pocket by one hand (held by the right end of the frame), shown, carried onto the face
+  SHADES.visible = g >= GAG.glass;
+  if (SHADES.visible) {
+    A.arms[1].hand.getWorldPosition(_v); A.g.worldToLocal(_v); _v.x -= .2; _v.y += .03; _v.z += .07;
+    A.head.localToWorld(_w.set(0, .005, .425)); A.g.worldToLocal(_w);
+    A.head.getWorldQuaternion(_q); _q.premultiply(_q3.copy(_q2).invert());
+    const c = smooth(cl((g - GAG.carry - .05) / (GAG.on - GAG.carry - .05)));
+    SHADES.position.lerpVectors(_v, _w, c); SHADES.quaternion.slerpQuaternions(Q0, _q, c); SHADES.scale.setScalar(back(cl((g - GAG.glass) / .18)));
+  }
+  // the stick: pulled from behind the hip, held up and tilted towards the viewer
+  STICK.visible = g >= GAG.stick;
+  if (STICK.visible) {
+    A.arms[1].hand.getWorldQuaternion(_q); STICK.quaternion.copy(_q.invert()).multiply(_q2).multiply(TILT_Q); STICK.scale.setScalar(back(cl((g - GAG.stick) / .2)));
+    const gl = g >= GAG.glint ? (g < GAG.flash ? Math.sin((g - GAG.glint) / (GAG.flash - GAG.glint) * Math.PI) * .9 : 1) : 0;
+    TIPG.material.opacity = gl; TIPG.scale.setScalar(g < GAG.flash ? .3 : .3 + Math.pow(cl((g - GAG.flash) / (GAG.white - GAG.flash)), 1.6) * 7);
+    if (g >= GAG.flash && !WASH.mode) {   // the flash starts at the tip, on the page
+      TIPG.getWorldPosition(_v).project(dCam); const r = $('#c3-fly').getBoundingClientRect();
+      WASH.x = r.left + (_v.x + 1) / 2 * r.width; WASH.y = r.top + (1 - _v.y) / 2 * r.height; WASH.mode = 1; const w = $('#c3-wash'); w.hidden = false; w.style.opacity = '1';
+    }
+  }
+}
+function washStep(dt) {   // the white: a circle of light grows from the stick to the whole screen, holds, then fades as the film starts
+  if (!WASH.mode) return; const w = $('#c3-wash');
+  if (WASH.mode === 1) {
+    const k = Math.min(1, Math.max(0, (gagT - GAG.flash) / (GAG.white - GAG.flash)));
+    if (k >= 1) { if (w.style.background !== 'rgb(255, 255, 255)') w.style.background = '#fff'; return; }
+    const D = Math.hypot(innerWidth, innerHeight), r = 14 + Math.pow(k, 2.2) * D * 1.15;
+    w.style.background = `radial-gradient(circle at ${WASH.x.toFixed(0)}px ${WASH.y.toFixed(0)}px, #fff ${(r * .5).toFixed(0)}px, rgba(255,255,255,.8) ${(r * .75).toFixed(0)}px, rgba(255,255,255,0) ${r.toFixed(0)}px)`;
+    return;
+  }
+  WASH.t += dt; const HOLDW = .35, FADE = 1.6, o = 1 - smooth(Math.min(1, Math.max(0, (WASH.t - HOLDW) / FADE)));
+  w.style.background = '#fff'; w.style.opacity = o.toFixed(3);
+  if (WASH.t >= HOLDW + FADE) { WASH.mode = 0; w.hidden = true; w.style.opacity = '0'; }
 }
 function endSeq(dt, now) {
   const once = (key, at, fn) => { if (endT >= at && !stepDone[key]) { stepDone[key] = 1; fn(); } };
@@ -1571,31 +1786,39 @@ function endSeq(dt, now) {
   once('text', 1.2, () => $('#c3-endbox').classList.add('on'));
   once('clear', 8.6, () => { $('#c3-crash').hidden = true; });
   once('show', FIN.drop, () => { $('#c3-fly').hidden = false; });
-  if (endT >= FIN.drop) { const r = finPlace(endT); if (r) { if (r[0] === 'dance') { if (!stepDone.say) { stepDone.say = 1; $('#c3-fly').classList.add('landed'); ended = true; } dance(r[1], dt, 'dance', 0); } else dance(endT, dt, r[0], r[1]); } }
+  if (endT >= FIN.drop) { const r = finPlace(endT); if (r) { if (r[0] === 'dance') { if (!stepDone.say) { stepDone.say = 1; $('#c3-fly').classList.add('landed'); ended = true; } if (gagT >= 0) dance(gagT, dt, 'gag', gagT); else dance(r[1], dt, 'dance', 0); } else dance(endT, dt, r[0], r[1]); } }
 }
 let HIDE_A0 = false, idleT = 0, overBox = false;
 stage.addEventListener('pointerdown', () => { idleT = 0; });
 $('#c3-endbox').addEventListener('pointerenter', () => { overBox = true; }); $('#c3-endbox').addEventListener('pointerleave', () => { overBox = false; });
 function frame(now) {
   requestAnimationFrame(frame);
-  if (!visible || frozen || botOpen()) { prev = now; return; }
+  if (!visible || frozen || botOpen()) { if (!frozen && gagT >= 0) { clockT = 0; resetEnd(); } if (WASH.mode) washStep(9); prev = now; return; }   // scrolled away mid-gag: skip to the new start
   const dt = Math.min(.05, (now - prev) / 1000); prev = now;
+  washStep(dt);
   if (reduce) { if (!ended) { clockT = HOLD; update(HOLD, dt, HOLD); R.render(scene, cam); showEnd(true); } dance(0, dt, 'dance', 0); return; }
   if (!crashed) { clockT += dt; if (clockT >= T_IMP) { update(clockT, dt, clockT); R.render(scene, cam); crash(true); sendEvent('city_end', true); } }
   else { endT += dt; clockT = Math.min(HOLD, clockT + dt);
     // nobody pressed anything for 20 seconds on the end panel: play the story again (paused while the pointer rests on the text and buttons).
     // The countdown is part of the panel from the start, so nothing moves when it begins.
     if (endT > 1.2) {
-      if (!overBox) idleT += dt;
-      if (idleT >= 20) { clockT = 0; resetEnd(); return; }
-      const left = String(Math.max(1, Math.ceil(20 - idleT))), an = $('#c3-autoN');   // the countdown to the replay
-      if (an.textContent !== left) an.textContent = left;
+      if (gagT >= 0) { gagT += dt; if (gagT >= GAG.restart) { clockT = 0; resetEnd(); return; } }   // the gag plays out, then the film starts under the white
+      else {
+        if (!overBox) idleT += dt;
+        if (idleT >= 20) {
+          if (seen >= .45 && stepDone.say) { gagT = 0; $('#c3-fly').classList.add('gag'); $('#c3-endbox').classList.add('gag'); }
+          else { clockT = 0; resetEnd(); return; }
+        }
+        const left = String(Math.max(1, Math.ceil(20 - idleT))), an = $('#c3-autoN');   // the countdown to the replay
+        if (an.textContent !== left) an.textContent = left;
+      }
     } }
   if (!crashed) { update(clockT, dt, clockT); R.render(scene, cam); }
   if (crashed) endSeq(dt, now);
 }
+document.body.appendChild($('#c3-wash'));
 update(0, .016, 0); R.render(scene, cam); $('#c3-load').hidden = true;
-window.__city = {cam, step: t => { frozen = true; update(t, 1 / 60, t); const v = SUPER.position.clone().project(cam); return [...SUPER.quaternion.toArray(), v.x, v.y, SUPER.scale.x]; }, seek: v => { clockT = v; resetEnd(); frozen = false; }, speech: () => SPEECH.map(s => [s.visible, +s.position.x.toFixed(1), +s.position.y.toFixed(1), +s.position.z.toFixed(1), +s.scale.x.toFixed(2), s.material.opacity]), bump: () => { const el = $('#c3-bumper'); return [el.hidden, el.style.left, el.style.top, el.style.width, el.style.height, SUPER.scale.x, stage.clientWidth, stage.clientHeight, (cam.right - cam.left) / cam.zoom, (cam.top - cam.bottom) / cam.zoom]; }, info: () => ({AR, SH, AR2, SH2, L_IN2, L_IN, L_OUT, L_MG, TMG, TMGA, tEng: ARR[0] - 9.5, gap: ARR[0] - 9.5 - (TMGA + 9.6), SIGN_T, T, OW2}), render: () => R.render(scene, cam),
+window.__city = {cam, dancer: DANCER, gag: () => { idleT = 20; }, gagT: () => gagT, wash: () => WASH.mode, step: t => { frozen = true; update(t, 1 / 60, t); const v = SUPER.position.clone().project(cam); return [...SUPER.quaternion.toArray(), v.x, v.y, SUPER.scale.x]; }, seek: v => { clockT = v; resetEnd(); frozen = false; }, speech: () => SPEECH.map(s => [s.visible, +s.position.x.toFixed(1), +s.position.y.toFixed(1), +s.position.z.toFixed(1), +s.scale.x.toFixed(2), s.material.opacity]), bump: () => { const el = $('#c3-bumper'); return [el.hidden, el.style.left, el.style.top, el.style.width, el.style.height, SUPER.scale.x, stage.clientWidth, stage.clientHeight, (cam.right - cam.left) / cam.zoom, (cam.top - cam.bottom) / cam.zoom]; }, info: () => ({AR, SH, AR2, SH2, L_IN2, L_IN, L_OUT, L_MG, TMG, TMGA, tEng: ARR[0] - 9.5, gap: ARR[0] - 9.5 - (TMGA + 9.6), SIGN_T, T, OW2}), render: () => R.render(scene, cam),
   probe: (t, day) => { frozen = true; update(t, .05, (day ? 0 : T) + t); const P2 = []; const add = (name, o, kind) => { if (!o.visible) return; let v = o; while (v) { if (!v.visible) return; v = v.parent; } const w = o.getWorldPosition(new THREE.Vector3()); P2.push([name, kind, +w.x.toFixed(2), +w.z.toFixed(2), +w.y.toFixed(2)]); };
     add('engineer', engineer.g, 'h'); andr.forEach((a, i) => add('android' + i, a.g, 'h')); crowd.forEach((c, i) => add('walker' + i, c.h.g, 'h')); divs.forEach((h, i) => add('customer' + i, h.g, 'h')); exits.forEach((h, i) => add('exit' + i, h.g, 'h')); add('owner', owner.g, 'h');
     CARS.forEach((pool, ri) => pool.forEach((c, k) => add('car' + ri + '_' + k, c.g, 'c'))); add('sedan', SEDAN, 'c'); add('super', SUPER, 'c'); add('van', VAN, 'c'); CARTS.forEach((c, i) => add('cart' + i, c, 'c'));

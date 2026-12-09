@@ -64,6 +64,9 @@
 .c3-say{position:absolute;left:50%;top:0;transform:translateX(-50%);white-space:nowrap;background:#4D6BFF;color:#fff;font:800 15px Commissioner,sans-serif;padding:8px 14px;border-radius:14px;box-shadow:0 4px 0 #2C43C4;opacity:0;transition:opacity .3s}
 .c3-say::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-bottom:0;border-top-color:#4D6BFF}
 .c3-fly.landed .c3-say{opacity:1;animation:c3-bob 1.2s ease-in-out infinite}
+.c3-fly.gag .c3-say{opacity:0;animation:none;transition:opacity .2s}
+.c3-endbox.gag .c3-auto{opacity:0;transition:opacity .3s}
+.c3-wash{position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:#fff;opacity:0}
 @keyframes c3-bob{50%{transform:translateX(-50%) translateY(-4px)}}
 .c3-bumper{position:absolute;z-index:2;background:#121317;pointer-events:none}
 .c3-crash{position:absolute;inset:0;z-index:4;pointer-events:none}
