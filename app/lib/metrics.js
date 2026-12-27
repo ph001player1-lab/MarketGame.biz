@@ -16,7 +16,7 @@ import tls from 'node:tls';
 import { execFileSync } from 'node:child_process';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { getSetting, setSetting, parseJson } from './db.js';
-import { escapeHtml } from './telegram.js';
+import { escapeHtml, LONG_OUTAGE, VERDICTS, outageDur } from './telegram.js';
 import { localNow, addDays } from './expenses.js';
 
 const SAMPLE_MS = 10_000;
@@ -311,7 +311,11 @@ export function createMetrics({ db, dataDir, repoDir, siteUrl, staffUrl, bot, us
       rpm: Math.round(recent.length / (WINDOW / 60_000) * 10) / 10, resp, err5xx, lag: lagMs, db: dbSize(), node: process.version
     };
     const aiBlock = { enabled: consultant.enabled(), model: consultant.model(), today: ai.today, recent: ai.recent, chats, limit: dailyChats };
-    const link = { tg: { enabled: bot.enabled, linked: bot.linked(), polling: h.polling ?? null, error: h.error || null }, certDays: cert.days };
+    // журнал сбоев связи с Telegram: последние 10 и итог за 7 дней
+    const outs = bot.outages ? bot.outages({ since: Date.now() - 30 * 86400_000, limit: 200 }) : [];
+    const week = outs.filter((o) => o.since >= Date.now() - 7 * 86400_000);
+    const link = { tg: { enabled: bot.enabled, linked: bot.linked(), polling: h.polling ?? null, error: h.error || null, outage: h.outage || null,
+      outages: outs.slice(0, 10), week: { n: week.length, ms: week.reduce((a, o) => a + o.ms, 0) }, month: outs.length }, certDays: cert.days };
 
     // ---------- лампы ----------
     const L = [];
@@ -328,9 +332,13 @@ export function createMetrics({ db, dataDir, repoDir, siteUrl, staffUrl, bot, us
     lamp('claude', 'НЕТ CLAUDE', !aiBlock.enabled ? 'caution' : aiErr >= 3 && aiErr >= ai.recent.calls / 2 ? 'warning' : aiErr >= 1 ? 'caution' : 'off',
       !aiBlock.enabled ? 'нет ключа ANTHROPIC_API_KEY — на сайте простой сценарий с формой' : `ошибок Claude за 15 минут: ${aiErr} из ${ai.recent.calls}`);
     lamp('limit', 'ЛИМИТ ДИАЛОГОВ', lvl(dailyChats ? chats / dailyChats * 100 : 0, 80, 100), `разговоров сегодня: ${chats} из ${dailyChats}`);
-    // разовый сбой опроса — жёлтая; красная, если связи нет дольше полутора минут
-    lamp('tg', 'НЕТ TELEGRAM', !bot.enabled ? 'warning' : h.error ? (h.polling ? 'caution' : 'warning') : !link.tg.linked ? 'caution' : 'off',
-      !bot.enabled ? 'нет токена бота' : h.error ? `Telegram: ${h.error}` : !link.tg.linked ? 'бот не привязан к владельцу' : '');
+    // обрыв связи — жёлтая, пока бот переподключается; красная, если связи нет дольше 5 минут
+    const out = h.outage, long = out && out.ms >= LONG_OUTAGE;
+    lamp('tg', 'НЕТ TELEGRAM', !bot.enabled ? 'warning' : long ? 'warning' : out ? 'caution' : !link.tg.linked ? 'caution' : 'off',
+      !bot.enabled ? 'нет токена бота'
+        : long ? `Нет связи с Telegram ${outageDur(out.ms)}: ${VERDICTS[out.verdict] || VERDICTS.none}`
+          : out ? `Связь с Telegram прервалась ${outageDur(out.ms)} назад, переподключаюсь`
+            : !link.tg.linked ? 'бот не привязан к владельцу' : '');
     lamp('cert', 'СЕРТИФИКАТ', cert.days == null ? 'off' : cert.days < 7 ? 'warning' : cert.days < 20 ? 'caution' : 'off', cert.days == null ? '' : `HTTPS-сертификат истекает через ${cert.days} дн.`);
     if (tr.limitGb) {
       const lim = tr.limitGb * 1024 ** 3;
@@ -355,7 +363,9 @@ export function createMetrics({ db, dataDir, repoDir, siteUrl, staffUrl, bot, us
     const snap = snapshot();
     const sent = parseJson(getSetting(db, 'server_alerts'), null) || {};
     let n = 0;
-    for (const l of snap.lamps.filter((x) => x.level === 'warning')) {
+    // о Telegram через Telegram не сообщаем: пока связи нет, сообщение не дойдёт.
+    // Бот сам напишет, когда связь вернётся после долгого сбоя
+    for (const l of snap.lamps.filter((x) => x.level === 'warning' && x.id !== 'tg')) {
       if (Date.now() - (sent[l.id] || 0) < ALERT_EVERY) continue;
       sent[l.id] = Date.now();
       n += 1;

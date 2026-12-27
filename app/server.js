@@ -445,7 +445,7 @@ async function main() {
     log.warn('[app] SESSION_SECRET не задан — входы в портал сбросятся при перезапуске');
   }
   const db = openDb(cfg.dataDir);
-  const bot = createBot({ token: cfg.botToken, ownerCode: cfg.ownerCode, db, log });
+  const bot = createBot({ token: cfg.botToken, ownerCode: cfg.ownerCode, db, log, timeZone: cfg.timeZone, staffUrl: cfg.staffUrl });
   cfg.envFile = ENV_FILE;
   // После сохранения ключей на /setup процесс выходит, systemd запускает его снова с новым .env
   const app = createApp({ cfg, db, bot, log, onSetupSaved: () => setTimeout(() => process.exit(0), 700) });

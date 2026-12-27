@@ -441,6 +441,14 @@ label.grule{display:flex;gap:9px;align-items:center;flex-wrap:wrap;font-weight:6
 .ldt td{text-align:right;padding:5px 6px;border-bottom:1px solid #151C25;color:var(--k-txt);white-space:nowrap;font-variant-numeric:tabular-nums}
 .ldt th:first-child,.ldt td:first-child{text-align:left}
 .ldt .amber{color:var(--k-amber)}.ldt .red{color:var(--k-red)}.ldt .dim{color:#4A5562}
+.olist{list-style:none;margin:0;padding:0;display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.ol{border:1px solid var(--k-line);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--k-txt);min-width:0}
+.ol__t{display:flex;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums}
+.ol__t b{font-weight:700}.ol .amber{color:var(--k-amber)}.ol .red{color:var(--k-red)}.ol .dim{color:#4A5562}
+.ol__v{margin-top:3px}
+.ol__p{margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--k-mute)}
+.ol__e{flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ck__empty{margin:4px 0 2px;color:var(--k-mute);font-size:13px}
 .ldt .cb{display:inline-block;width:60px;height:7px;background:#18202A;border-radius:4px;overflow:hidden;vertical-align:middle;margin-right:6px;position:relative}
 .ldt .cb i{position:absolute;left:0;top:0;bottom:0;background:#46C8F0}
 .ldt .cb u{position:absolute;top:-1px;bottom:-1px;border-left:2px solid var(--k-amber)}
@@ -1783,11 +1791,36 @@ function renderServer(d) {
           ${tile('Ошибок за 15 мин', `${ai.recent.errors} из ${ai.recent.calls}`, ai.recent.errors ? 'amber' : '')}${tile('Ключ API', ai.enabled ? 'есть' : 'нет', ai.enabled ? '' : 'amber')}
         </div>
       </div></div>
-    <div class="ck__sec"><div class="ck__h"><b>СВЯЗЬ</b><span>уведомления и HTTPS</span></div>
+    ${linkSection(l)}`;
+}
+/* Связь: бот, сертификат и журнал сбоев связи с Telegram — когда пропадала, сколько длилось и что показали проверки сети */
+const VERDICT = { net: 'на сервере пропадал интернет', dns: 'сервер не находил адрес Telegram (DNS)', tg: 'не отвечал только Telegram',
+  conn: 'Telegram отвечал, зависало только соединение опроса', api: 'Telegram отвечал ошибкой', none: 'проверка сети не успела' };
+const LONG_OUT = 5 * 60_000;
+const outDur = (ms) => { const s = Math.max(1, Math.round(ms / 1000)); if (s < 60) return `${s} с`; const m = Math.floor(s / 60), r = s % 60; return m < 60 ? (r ? `${m} мин ${r} с` : `${m} мин`) : `${Math.floor(m / 60)} ч ${m % 60} мин`; };
+function linkSection(l) {
+  const t = l.tg, o = t.outage;
+  const tgVal = !t.enabled ? 'нет токена' : o ? `нет связи ${outDur(o.ms)}` : t.linked ? (t.polling ? 'на связи' : 'привязан') : 'не привязан';
+  const tgCls = !t.enabled ? 'red' : o ? (o.ms >= LONG_OUT ? 'red' : 'amber') : t.linked ? '' : 'amber';
+  const hm = (ms) => new Date(ms).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
+  const day = (ms) => new Date(ms).toLocaleDateString(LOC, { day: 'numeric', month: 'short' });
+  const every = (x, k) => (x.probes && x.probes.length ? x.probes.every((p) => p[k] && p[k].ok) : null);
+  const mark = (label, ok) => `<span class="${ok == null ? 'dim' : ok ? '' : 'red'}"><span>${label}</span> ${ok == null ? '—' : ok ? '✓' : '✗'}</span>`;
+  // каждый сбой — карточка в три строки: когда и сколько, что пропало, проверки и последняя ошибка
+  const rows = (t.outages || []).map((x) => `<li class="ol">
+      <div class="ol__t"><span>${day(x.since)}, ${hm(x.since)} – <span>${x.end ? hm(x.end) : 'сейчас'}</span></span><b class="${x.ms >= LONG_OUT ? 'red' : 'amber'}">${outDur(x.ms)}</b></div>
+      <div class="ol__v">${VERDICT[x.verdict] || VERDICT.none}</div>
+      <div class="ol__p">${mark('Интернет', every(x, 'net'))}${mark('DNS', every(x, 'dns'))}${mark('Telegram', every(x, 'tg'))}${x.last ? `<span class="ol__e" title="${esc(x.last)}">${esc(x.last)}</span>` : ''}</div></li>`).join('');
+  const wk = t.week || { n: 0, ms: 0 };
+  return `<div class="ck__sec"><div class="ck__h"><b>СВЯЗЬ</b><span>уведомления и HTTPS</span></div>
       <div class="tiles">
-        ${tile('Telegram-бот', !l.tg.enabled ? 'нет токена' : l.tg.error ? 'ошибка: ' + l.tg.error : l.tg.linked ? (l.tg.polling ? 'на связи' : 'привязан') : 'не привязан', !l.tg.enabled || l.tg.error ? 'red' : l.tg.linked ? '' : 'amber')}
+        ${tile('Telegram-бот', tgVal, tgCls)}
+        ${tile('Сбоев за 7 дней', wk.n ? `${wk.n} · ${outDur(wk.ms)}` : 'не было', wk.n ? 'amber' : '')}
         ${tile('HTTPS-сертификат', l.certDays == null ? 'проверяется' : `ещё ${l.certDays} дн.`, l.certDays == null ? 'dim' : l.certDays < 7 ? 'red' : l.certDays < 20 ? 'amber' : '')}
-      </div></div>`;
+      </div></div>
+    <div class="ck__sec"><div class="ck__h"><b>СБОИ СВЯЗИ С TELEGRAM</b><span>30 дней · короткий обрыв — жёлтая лампа и строка в итоге дня · дольше 5 минут — красная лампа и сообщение, когда связь вернётся</span></div>
+      ${rows ? `<ul class="olist">${rows}</ul>` : '<p class="ck__empty">За 30 дней сбоев не было.</p>'}
+    </div>`;
 }
 
 $('#cockpit').addEventListener('submit', async (e) => {

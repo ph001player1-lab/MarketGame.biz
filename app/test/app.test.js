@@ -344,9 +344,9 @@ test('server panel: lamps, red lamp goes to Telegram at most once an hour', asyn
   assert.equal(lamp('claude'), 'caution');
   assert.equal(snap.master.warning, true);
   assert.match(snap.message, /нет токена бота/);
-  // на занятой тестовой машине может загореться и лампа процессора — поэтому «не меньше двух»
-  assert.ok(await m.alerts() >= 2);
-  assert.match(notes.join('\n'), /Сервер: НЕТ TELEGRAM/);
+  // на занятой тестовой машине может загореться и лампа процессора — поэтому «не меньше одного»
+  assert.ok(await m.alerts() >= 1);
+  assert.doesNotMatch(notes.join('\n'), /НЕТ TELEGRAM/, 'о Telegram через Telegram не пишем');
   assert.match(notes.join('\n'), /Сервер: ОШИБКИ 5XX/);
   assert.equal(await m.alerts(), 0, 'повтор не раньше чем через час');
 
@@ -653,7 +653,90 @@ test('dialogs: funnel, statuses, owner takes over, visitor sees the reply, bot r
   assert.match(sent.at(-1), /Итог дня на сайте/);
   assert.match(sent.at(-1), /• ушёл на вопросе о цене \(1\)/);
   assert.match(sent.at(-1), /\nЗашли на сайт: <b>\d+<\/b>\nОткрыли чат: <b>\d+<\/b>\n/);   // every figure on its own line
+  assert.doesNotMatch(sent.at(-1), /Связь с Telegram/, 'сбоев не было — строки нет');
   assert.equal(await app.dialogs.digest(at19), false);
+  // короткие обрывы связи с Telegram за сутки — одной строкой в итоге дня
+  db.prepare('insert into tg_outages (started_at, ended_at, errors, verdict) values (?, ?, 2, ?)').run(at19.getTime() - 3 * 3600_000, at19.getTime() - 3 * 3600_000 + 112_000, 'net');
+  db.prepare("update settings set value = 'x' where key = 'digest_day'").run();
+  assert.equal(await app.dialogs.digest(at19), true);
+  assert.match(sent.at(-1), /\nСвязь с Telegram пропадала: <b>1<\/b> раз, всего 1 мин 52 с\nЖурнал: .*#server/);
+});
+
+test('telegram outages: journal, network check, a message only after a long outage', async () => {
+  const { db, dir } = setup();
+  let t = Date.UTC(2026, 11, 25, 1, 12, 0);   // 08:12 по Бангкоку
+  const calls = [];
+  globalThis.fetch = async (url, opts) => { calls.push({ method: String(url).split('/').pop(), body: JSON.parse(opts.body) }); return { json: async () => ({ ok: true, result: {} }) }; };
+  let net = { dns: true, tg: true, net: false };
+  const probe = async () => ({ at: t, dns: { ok: net.dns, ms: 5 }, tg: { ok: net.tg, ms: 80 }, net: { ok: net.net, ms: 120 } });
+  const bot = createBot({ token: 'x', ownerCode: 'link-123', db, log: quiet, timeZone: 'Asia/Bangkok', staffUrl: 'https://staff.example', probe, clock: () => t });
+  await bot._handle({ message: { text: '/start link-123', chat: { id: 7 }, from: {} } });
+  calls.length = 0;
+
+  // Короткий обрыв: запрос висел 35 с, связь вернулась через минуту — запись в журнале, сообщения нет
+  const timeout = Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
+  await bot._pollFailed(timeout, t - 35_000, 35_000);
+  assert.equal(bot.health().error, 'нет ответа за 35 с');
+  assert.deepEqual({ ...bot.health().outage, since: 0 }, { since: 0, ms: 35_000, errors: 1, last: 'нет ответа за 35 с', verdict: 'net' });
+  t += 60_000;
+  await bot._pollOk();
+  assert.equal(bot.health().outage, null);
+  assert.equal(bot.health().error, null);
+  assert.equal(calls.length, 0, 'короткий обрыв — без сообщения');
+  let rows = bot.outages();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].ms, 95_000);
+  assert.equal(rows[0].verdict, 'net');
+  assert.equal(rows[0].open, false);
+
+  // Долгий: сеть есть, не отвечает только Telegram; проверка повторяется через 2 минуты
+  t += 3600_000;
+  net = { dns: true, tg: false, net: true };
+  const reset = new Error('fetch failed', { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) });
+  await bot._pollFailed(reset, t, 35_000);
+  assert.equal(bot.health().error, 'fetch failed (ECONNRESET)');
+  assert.equal(bot.outages()[0].open, true);
+  t += 6 * 60_000;
+  await bot._pollFailed(reset, t, 35_000);
+  t += 30_000;
+  await bot._pollOk();
+  rows = bot.outages();
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].errors, 2);
+  assert.equal(rows[0].probes.length, 2);
+  assert.equal(rows[0].verdict, 'tg');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, 'sendMessage');
+  assert.match(calls[0].body.text, /Связь с Telegram восстановлена/);
+  assert.match(calls[0].body.text, /Связи не было с 09:13 до 09:19 \(6 мин 30 с\)/);
+  assert.match(calls[0].body.text, /Что было: не отвечал только Telegram/);
+  assert.equal(bot.outages({ since: t - 60_000 }).length, 1, 'за последнюю минуту — только долгий сбой');
+  // Telegram ответил ошибкой, а сеть в порядке — так и пишем, а не «зависло соединение»
+  net = { dns: true, tg: true, net: true };
+  t += 3600_000;
+  await bot._pollFailed(new Error('telegram getUpdates: Bad Gateway'), t, 35_000);
+  t += 20_000;
+  await bot._pollOk();
+  assert.equal(bot.outages()[0].verdict, 'api');
+  calls.length = 0;
+
+  // Лампа: обрыв короче 5 минут — жёлтая, дольше — красная; сообщения через Telegram о Telegram нет
+  const usage = createUsage({ db, timeZone: 'Asia/Bangkok' });
+  let h = { polling: false, error: 'x', outage: { since: 0, ms: 60_000, errors: 1, last: 'x', verdict: 'none' } };
+  const notes = [];
+  const fakeBot = { enabled: true, linked: () => true, health: () => h, outages: () => [], notify: async (x) => { notes.push(x); return true; } };
+  const m = createMetrics({ db, dataDir: dir, repoDir: dir, siteUrl: 'http://localhost', staffUrl: 'https://staff.example', bot: fakeBot, usage,
+    consultant: { enabled: () => true, model: () => 'claude-sonnet-5-5' }, dailyChats: 10, log: quiet });
+  const tg = () => m.snapshot().lamps.find((l) => l.id === 'tg');
+  assert.equal(tg().level, 'caution');
+  assert.match(tg().detail, /^Связь с Telegram прервалась 1 мин назад, переподключаюсь$/);
+  h = { ...h, outage: { ...h.outage, ms: 6 * 60_000, verdict: 'net' } };
+  assert.equal(tg().level, 'warning');
+  assert.equal(tg().detail, 'Нет связи с Telegram 6 мин: на сервере пропадал интернет');
+  await m.alerts();
+  assert.doesNotMatch(notes.join('\n'), /TELEGRAM/);
+  h = { polling: true, error: null, outage: null };
+  assert.equal(tg().level, 'off');
 });
 
 test('dialogs: a lead sent from the order form inside a chat is counted once', async () => {

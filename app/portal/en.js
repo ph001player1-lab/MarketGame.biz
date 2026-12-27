@@ -175,6 +175,16 @@ window.PORTAL_EN = {
     'Картинки и иконки': 'Images and icons', 'Консультант и события сайта': 'Consultant and site events', 'Портал: страницы': 'Portal: pages', 'Портал: данные': 'Portal: data',
     'Прочие запросы': 'Other requests', 'другие адреса и заходы по IP': 'other addresses and visits by IP', 'бот не привязан к владельцу': 'the bot is not linked to the owner',
     'нет токена бота': 'no bot token',
+    // журнал сбоев связи с Telegram
+    'СБОИ СВЯЗИ С TELEGRAM': 'TELEGRAM OUTAGES', 'Когда': 'When', 'Длилось': 'Lasted', 'Что пропало': 'What failed', 'Интернет': 'Internet',
+    'Последняя ошибка': 'Last error', 'Сбоев за 7 дней': 'Outages in 7 days', 'не было': 'none', 'на связи': 'online', 'нет токена': 'no token',
+    'За 30 дней сбоев не было.': 'No outages in the last 30 days.',
+    'короткий обрыв — жёлтая лампа и строка в итоге дня': 'a short drop — yellow lamp and a line in the daily summary',
+    'дольше 5 минут — красная лампа и сообщение, когда связь вернётся': 'over 5 minutes — red lamp and a message once the connection is back',
+    'на сервере пропадал интернет': 'the server lost internet access', 'сервер не находил адрес Telegram (DNS)': 'the server could not resolve Telegram (DNS)',
+    'не отвечал только Telegram': 'only Telegram was not responding', 'Telegram отвечал, зависало только соединение опроса': 'Telegram was answering; only the polling connection hung',
+    'проверка сети не успела': 'the network check did not finish', 'Telegram отвечал ошибкой': 'Telegram answered with an error',
+    'нет ключа ANTHROPIC_API_KEY — на сайте простой сценарий с формой': 'no ANTHROPIC_API_KEY — the site runs a simple form scenario', 'нет ответа': 'no response', 'прервано перезапуском': 'interrupted by restart',
     'свободно': 'free', 'прогноз': 'forecast', 'запросов': 'requests', 'мин': 'min', 'ч': 'h', 'д': 'd', 'ГБ': 'GB', 'МБ': 'MB', 'КБ': 'KB', 'ядра': 'cores', 'на ядро': 'per core',
     'сейчас': 'now',
     // добавлено после проверки английского режима
@@ -291,6 +301,10 @@ window.PORTAL_EN = {
     [/^Цена «(.+)» — целое число не меньше нуля$/, 'Price “$1” must be a whole number, zero or more'],
     [/^Порог «(.+)»: целое число от (\d+) до (\d+)$/, 'Limit “$1”: a whole number from $2 to $3'],
     [/^(.+) мс · макс (.+)$/, '$1 ms · max $2'],
+    [/^Нет связи с Telegram (.+?): (.+)$/, 'No connection to Telegram for $1: $2'],
+    [/^Связь с Telegram прервалась (.+) назад, переподключаюсь$/, 'Telegram connection dropped $1 ago, reconnecting'],
+    [/^нет связи (.+)$/, 'offline for $1'], [/^нет ответа за (\d+) с$/, 'no response in $1 s'],
+    [/^(\d+) мин (\d+) с$/, '$1 min $2 s'], [/^(\d+) с$/, '$1 s'], [/^макс (.+)$/, 'max $1'],
     [/^(\d+) (\S+)$/, '$1 $2']
   ]
 };

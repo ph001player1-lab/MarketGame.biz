@@ -14,7 +14,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { now, parseJson, getSetting, setSetting } from './db.js';
 import { HttpError } from './http.js';
-import { escapeHtml } from './telegram.js';
+import { escapeHtml, outageDur } from './telegram.js';
 import { localNow, addDays } from './expenses.js';
 
 export const STATUS = {
@@ -221,6 +221,9 @@ export function createDialogs({ db, bot, timeZone, staffUrl, apiKey, client: inj
       `Без заявки: <b>${counts.none}</b>`
     ];
     if (top.length) lines.push('', 'Частые причины:', ...top.map((x) => `• ${x}`));
+    // короткие обрывы связи с Telegram за сутки — одной строкой; подробности в журнале на вкладке «Сервер»
+    const outs = bot.outages ? bot.outages({ since: at.getTime() - 86400_000 }) : [];
+    if (outs.length) lines.push('', `Связь с Telegram пропадала: <b>${outs.length}</b> ${[2, 3, 4].includes(outs.length % 10) && ![12, 13, 14].includes(outs.length % 100) ? 'раза' : 'раз'}, всего ${outageDur(outs.reduce((a, o) => a + o.ms, 0))}`, `Журнал: ${staffUrl}/#server`);
     lines.push('', `Открыть: ${staffUrl}/#dialogs`);
     await bot.notify(lines.join('\n'));
     return true;

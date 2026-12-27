@@ -5,11 +5,72 @@
 // пишет боту «/start <код>», и бот запоминает его чат. Любой другой, кто
 // напишет боту, получит короткий ответ и ничего больше.
 
-import { getSetting, setSetting } from './db.js';
+import dns from 'node:dns';
+import { getSetting, setSetting, parseJson } from './db.js';
 
 export const escapeHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-export function createBot({ token, ownerCode, db, log = console }) {
+// Сбои связи с Telegram. Короткий обрыв (меньше LONG_OUTAGE) только пишется в
+// журнал и попадает в итог дня; о долгом владелец узнаёт сообщением, когда связь
+// вернётся: пока её нет, сообщение всё равно не дойдёт.
+export const LONG_OUTAGE = 5 * 60_000;
+const POLL_WAIT = 25;                       // сколько Telegram держит запрос getUpdates, с
+const PROBE_EVERY = 2 * 60_000, PROBE_MAX = 5;
+// что пропало во время сбоя — по проверкам сети (см. probeNet)
+export const VERDICTS = {
+  net: 'на сервере пропадал интернет',
+  dns: 'сервер не находил адрес Telegram (DNS)',
+  tg: 'не отвечал только Telegram',
+  conn: 'Telegram отвечал, зависало только соединение опроса',
+  api: 'Telegram отвечал ошибкой',
+  none: 'проверка сети не успела'
+};
+
+/** Понятная причина ошибки запроса: тайм-аут, код из сети (ECONNRESET, ENOTFOUND…) или текст Telegram. */
+export function errText(err, ms) {
+  if (!err) return '';
+  if (err.name === 'TimeoutError' || err.name === 'AbortError') return ms ? `нет ответа за ${Math.round(ms / 1000)} с` : 'нет ответа';
+  const c = err.cause;
+  const code = c && (c.code || c.name);
+  return code && code !== 'Error' ? `${err.message} (${code})` : err.message;
+}
+
+/** Проверка сети в момент сбоя: находит ли сервер адрес Telegram, отвечает ли Telegram, есть ли интернет вообще. */
+export async function probeNet() {
+  const t = async (fn) => {
+    const t0 = Date.now();
+    try { await fn(); return { ok: true, ms: Date.now() - t0 }; } catch (err) { return { ok: false, ms: Date.now() - t0, err: errText(err, 8000) }; }
+  };
+  const head = (url) => fetch(url, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(8000) });
+  const [dnsR, tg, cf, an] = await Promise.all([
+    t(() => dns.promises.lookup('api.telegram.org', { all: true })),
+    t(() => head('https://api.telegram.org/')),
+    t(() => head('https://1.1.1.1/')),               // без DNS: Cloudflare по адресу
+    t(() => head('https://api.anthropic.com/'))
+  ]);
+  const net = cf.ok || an.ok ? { ok: true, ms: Math.min(...[cf, an].filter((x) => x.ok).map((x) => x.ms)) } : { ok: false, ms: Math.max(cf.ms, an.ms), err: cf.err || an.err };
+  return { at: Date.now(), dns: dnsR, tg, net };
+}
+
+/** Итог по проверкам: если хоть раз пропадал интернет — net, иначе DNS, иначе Telegram; если сеть в порядке —
+ *  Telegram отвечал ошибкой (api) или зависало соединение опроса (conn). */
+export function verdictOf(probes, lastErr = '') {
+  if (!probes?.length) return /^telegram /.test(lastErr) ? 'api' : 'none';
+  if (probes.some((p) => !p.net.ok)) return 'net';
+  if (probes.some((p) => !p.dns.ok)) return 'dns';
+  if (probes.some((p) => !p.tg.ok)) return 'tg';
+  return /^telegram /.test(lastErr) ? 'api' : 'conn';
+}
+
+export function outageDur(ms) {
+  const s = Math.max(1, Math.round(ms / 1000));
+  if (s < 60) return `${s} с`;
+  const m = Math.floor(s / 60), r = s % 60;
+  if (m < 60) return r ? `${m} мин ${r} с` : `${m} мин`;
+  return `${Math.floor(m / 60)} ч ${m % 60} мин`;
+}
+
+export function createBot({ token, ownerCode, db, log = console, timeZone = 'UTC', staffUrl = '', probe = probeNet, clock = Date.now }) {
   const enabled = Boolean(token);
   let offset = 0;
   let stopped = false;
@@ -17,12 +78,12 @@ export function createBot({ token, ownerCode, db, log = console }) {
   let lastOk = 0;
   let lastError = null;
 
-  async function api(method, body) {
+  async function api(method, body, ms = 20_000) {
     const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body || {}),
-      signal: AbortSignal.timeout(40_000)
+      signal: AbortSignal.timeout(ms)
     });
     const data = await res.json().catch(() => ({}));
     if (!data.ok) throw new Error(`telegram ${method}: ${data.description || res.status}`);
@@ -86,14 +147,69 @@ export function createBot({ token, ownerCode, db, log = console }) {
     try { await api('deleteWebhook', { drop_pending_updates: false }); } catch (err) { log.warn('[bot] deleteWebhook:', err.message); }
   }
 
+  /* ---------- журнал сбоев связи ---------- */
+  let outage = null;            // { id, since, errors, first, last, probes, probing, lastProbe }
+  const hhmm = (ms) => new Intl.DateTimeFormat('ru-RU', { timeZone, hour: '2-digit', minute: '2-digit' }).format(ms);
+  const saveOutage = (o) => db.prepare('update tg_outages set errors = ?, last_error = ?, probe = ?, verdict = ?, updated_at = ? where id = ?')
+    .run(o.errors, o.last, JSON.stringify(o.probes), verdictOf(o.probes, o.last), clock(), o.id);
+
+  function runProbe(o) {
+    if (o.probing || o.probes.length >= PROBE_MAX || clock() - o.lastProbe < PROBE_EVERY) return o.probing || null;
+    o.lastProbe = clock();
+    o.probing = probe().then((p) => { o.probes.push(p); if (o.id) saveOutage(o); })
+      .catch((err) => log.warn('[bot] проверка сети:', err.message))
+      .finally(() => { o.probing = null; });
+    return o.probing;
+  }
+
+  /** Опрос не удался: открываем сбой (с момента, когда ушёл неудачный запрос) и проверяем сеть. */
+  function pollFailed(err, sentAt, ms) {
+    lastError = errText(err, ms);
+    if (!outage) {
+      const since = Math.min(sentAt, clock());
+      const r = db.prepare('insert into tg_outages (started_at, updated_at, errors, first_error, last_error, probe) values (?, ?, 1, ?, ?, ?)').run(since, clock(), lastError, lastError, '[]');
+      outage = { id: Number(r.lastInsertRowid), since, errors: 1, first: lastError, last: lastError, probes: [], probing: null, lastProbe: 0 };
+      log.warn('[bot] связь с Telegram прервалась:', lastError);
+    } else {
+      outage.errors += 1; outage.last = lastError;
+      saveOutage(outage);
+    }
+    return runProbe(outage);
+  }
+
+  /** Опрос прошёл: если был сбой — закрываем его; долгий — сообщаем владельцу. */
+  async function pollOk() {
+    lastOk = clock();
+    lastError = null;
+    if (!outage) return null;
+    const o = outage; outage = null;
+    if (o.probing) await o.probing;
+    const end = clock(), v = verdictOf(o.probes, o.last);
+    db.prepare('update tg_outages set ended_at = ?, errors = ?, last_error = ?, probe = ?, verdict = ? where id = ?')
+      .run(end, o.errors, o.last, JSON.stringify(o.probes), v, o.id);
+    log.info(`[bot] связь с Telegram вернулась через ${outageDur(end - o.since)} · ${VERDICTS[v]}`);
+    if (end - o.since >= LONG_OUTAGE) {
+      await notify(`<b>🟡 Связь с Telegram восстановлена</b>\nСвязи не было с ${hhmm(o.since)} до ${hhmm(end)} (${outageDur(end - o.since)}).\nЧто было: ${VERDICTS[v]}.\nПоследняя ошибка: ${escapeHtml(o.last)}\n\nЖурнал сбоев: ${staffUrl}/#server`);
+    }
+    return { since: o.since, end, verdict: v };
+  }
+
+  /** Сбои за период, новые сверху. */
+  function outages({ since = 0, limit = 50 } = {}) {
+    return db.prepare('select * from tg_outages where coalesce(ended_at, ?) >= ? order by started_at desc limit ?').all(clock(), since, limit)
+      .map((r) => ({ id: r.id, since: r.started_at, end: r.ended_at, ms: (r.ended_at || clock()) - r.started_at, errors: r.errors,
+        first: r.first_error, last: r.last_error, verdict: r.ended_at ? r.verdict || verdictOf(parseJson(r.probe, []), r.last_error || '') : verdictOf(outage?.id === r.id ? outage.probes : parseJson(r.probe, []), r.last_error || ''),
+        probes: parseJson(r.probe, []), open: !r.ended_at }));
+  }
+
   async function loop() {
     let pause = 1000;
     await dropWebhook();
     while (!stopped) {
+      const sentAt = clock(), ms = (POLL_WAIT + 10) * 1000;
       try {
-        const updates = await api('getUpdates', { offset, timeout: 25, allowed_updates: ['message', 'callback_query'] });
-        lastOk = Date.now();
-        lastError = null;
+        const updates = await api('getUpdates', { offset, timeout: POLL_WAIT, allowed_updates: ['message', 'callback_query'] }, ms);
+        await pollOk().catch((err) => log.error('[bot] журнал сбоев:', err.message));
         for (const u of updates) {
           offset = u.update_id + 1;
           const t = u.message?.text || '';
@@ -104,11 +220,14 @@ export function createBot({ token, ownerCode, db, log = console }) {
         pause = 1000;
       } catch (err) {
         if (stopped) break;
-        lastError = err.message;
-        log.error('[bot] ошибка опроса:', err.message);
+        try { pollFailed(err, sentAt, ms); } catch (e) { lastError = errText(err, ms); log.error('[bot] журнал сбоев:', e.message); }
+        log.error('[bot] ошибка опроса:', lastError);
         if (/webhook/i.test(err.message)) await dropWebhook();
-        await new Promise((r) => setTimeout(r, pause));
-        pause = Math.min(pause * 2, 60_000);
+        // запрос висел до тайм-аута — время уже прошло, пробуем сразу по новому соединению;
+        // быстрые ошибки — с паузой, но не дольше 15 с, чтобы заметить, что связь вернулась
+        const hung = err.name === 'TimeoutError' || err.name === 'AbortError';
+        await new Promise((r) => setTimeout(r, hung ? 500 : pause));
+        pause = hung ? 1000 : Math.min(pause * 2, 15_000);
       }
     }
   }
@@ -116,14 +235,20 @@ export function createBot({ token, ownerCode, db, log = console }) {
   return {
     enabled,
     linked: () => Boolean(ownerChat()),
-    health: () => ({ polling: Boolean(lastOk) && Date.now() - lastOk < 90_000, error: lastError }),
+    health: () => ({ polling: Boolean(lastOk) && clock() - lastOk < 90_000, error: lastError,
+      outage: outage ? { since: outage.since, ms: clock() - outage.since, errors: outage.errors, last: outage.last, verdict: verdictOf(outage.probes, outage.last) } : null }),
+    outages,
     notify,
     setCallback(fn) { onCallback = fn; },
     start() {
       if (!enabled) { log.warn('[bot] TELEGRAM_BOT_TOKEN не задан — бот выключен'); return; }
+      // сбой, который не закрылся из-за перезапуска, закрываем временем последней записи о нём
+      db.prepare("update tg_outages set ended_at = coalesce(updated_at, started_at), last_error = coalesce(last_error, '') || ' · прервано перезапуском' where ended_at is null").run();
       loop();
     },
     stop() { stopped = true; },
-    _handle: handle
+    _handle: handle,
+    _pollFailed: pollFailed,
+    _pollOk: pollOk
   };
 }

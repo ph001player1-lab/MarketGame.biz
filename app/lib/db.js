@@ -172,6 +172,18 @@ create table if not exists spend (
   expense_id integer          -- списание регулярного расхода
 );
 create index if not exists spend_day on spend (spent_on);
+-- сбои связи с Telegram: когда пропала и вернулась, ошибки, проверки сети в момент сбоя
+create table if not exists tg_outages (
+  id integer primary key autoincrement,
+  started_at integer not null,   -- мс: когда ушёл первый неудачный запрос
+  ended_at integer,              -- мс; null — связи нет прямо сейчас
+  updated_at integer,
+  errors integer not null default 0,
+  first_error text, last_error text,
+  probe text,                    -- json: проверки DNS, Telegram и интернета
+  verdict text                   -- net, dns, tg, conn, none
+);
+create index if not exists tg_outages_start on tg_outages (started_at);
 create table if not exists reminders_sent (
   expense_id integer not null,
   due_date text not null,
