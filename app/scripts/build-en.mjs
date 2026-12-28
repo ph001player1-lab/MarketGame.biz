@@ -41,6 +41,8 @@ const PAIRS = [
     'An example business: the figures are illustrative; in a real project we calculate with your data.'],
   // подвал
   ['<span class="mgfoot__tag">ИИ автоматизация для бизнеса</span>', '<span class="mgfoot__tag">AI automation for business</span>'],
+  ['<a href="/vykup/">Заявка на выкуп души</a>: биржа, где заказы выполняет ваш ИИ-двойник',
+    '<a href="/vykup/" hreflang="ru">Zayavka na vykup dushi</a>: an exchange where your AI double does the work (in Russian)'],
   ['aria-label="Документы"', 'aria-label="Documents"'],
   ['<a href="/privacy">Политика конфиденциальности</a><a href="/consent">Согласие на обработку данных</a><a href="/en/" hreflang="en" lang="en">English</a>',
     '<a href="/en/privacy">Privacy policy</a><a href="/en/consent">Consent to data processing</a><a href="/" hreflang="ru" lang="ru">Русский</a>'],
