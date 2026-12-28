@@ -56,6 +56,8 @@ export function config() {
     staffUrl: e.STAFF_URL || 'https://staff.marketgame.biz',
     timeZone: e.TIME_ZONE || 'Asia/Bangkok',
     botToken: e.TELEGRAM_BOT_TOKEN || '',
+    // Отдельный бот биржи /vykup; пока его нет, вход и уведомления идут через служебного бота
+    vykupToken: e.VYKUP_BOT_TOKEN || '',
     // Код привязки владельца: владелец пишет боту /start <код>
     ownerCode: e.OWNER_LINK_CODE || '',
     // Одноразовый код страницы /setup: её печатает deploy/setup.sh

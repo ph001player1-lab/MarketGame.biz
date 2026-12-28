@@ -2,6 +2,7 @@
 // staff.marketgame.biz для владельца. Один процесс Node, перед ним Caddy (HTTPS).
 //
 //   marketgame.biz        → app/site   + /api/chat, /api/lead, /api/config
+//   marketgame.biz/vykup  → биржа «Заявка на выкуп души» + /api/vykup/*
 //   staff.marketgame.biz  → app/portal + /api/portal/*
 
 import crypto from 'node:crypto';
@@ -12,7 +13,9 @@ import { fileURLToPath } from 'node:url';
 import { ROOT, ENV_FILE, loadEnv, config } from './lib/env.js';
 import { openDb, getSetting } from './lib/db.js';
 import { HttpError, readJson, send, cookies, cookie, clientIp, serveStatic, rateLimiter } from './lib/http.js';
-import { createBot } from './lib/telegram.js';
+import fs from 'node:fs';
+import { createBot, createSideBot } from './lib/telegram.js';
+import { createVykup, VYKUP_COOKIE } from './lib/vykup.js';
 import { createAuth, SESSION_COOKIE } from './lib/auth.js';
 import { createLeads, checkOrder, STATUSES, LOST_REASONS } from './lib/leads.js';
 import { createExpenses } from './lib/expenses.js';
@@ -50,7 +53,7 @@ const SECURITY_HEADERS = {
   ].join('; ')
 };
 
-export function createApp({ cfg, db, bot, log = console, consultantClient, summaryClient, setupChecks, onSetupSaved } = {}) {
+export function createApp({ cfg, db, bot, sideBot = null, log = console, consultantClient, summaryClient, setupChecks, onSetupSaved } = {}) {
   const auth = createAuth({ db, bot, secret: cfg.sessionSecret });
   const leads = createLeads({ db, bot, staffUrl: cfg.staffUrl });
   const expenses = createExpenses({ db, bot, timeZone: cfg.timeZone, staffUrl: cfg.staffUrl, log });
@@ -71,6 +74,18 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
   const production = createProduction({ db, timeZone: cfg.timeZone, log });
   const finance = createFinance({ db, timeZone: cfg.timeZone });
 
+  // биржа /vykup: свой бот, если он задан, иначе служебный
+  const voice = sideBot || bot;
+  const vykup = createVykup({
+    db, bot, siteUrl: cfg.siteUrl, log, secret: cfg.sessionSecret, botName: () => voice.username?.() || '',
+    sendTo: async (chat, html, { buttons, owner } = {}) => {
+      if (!chat || !voice.send) return;
+      try { await voice.send(chat, html, buttons); } catch (err) { if (sideBot && owner) await bot.notify(html, { buttons }); else throw err; }
+    }
+  });
+  bot.setGuest?.(vykup);
+  sideBot?.setGuest(vykup);
+
   const metrics = createMetrics({
     db, dataDir: cfg.dataDir || os.tmpdir(), repoDir: path.join(ROOT, '..'), siteUrl: cfg.siteUrl, staffUrl: cfg.staffUrl,
     bot, usage, consultant, dailyChats: cfg.dailyChats, timeZone: cfg.timeZone, log
@@ -81,6 +96,10 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
     ...(setupChecks ? { checks: setupChecks } : {}), onSaved: onSetupSaved
   });
 
+  const vSync = rateLimiter(300, 60_000);
+  const vLogin = rateLimiter(20, 600_000);
+  const vCheck = rateLimiter(120, 60_000);
+  const vWrite = rateLimiter(120, 60_000);
   const chatLimit = rateLimiter(20, 60_000);
   const eventLimit = rateLimiter(30, 60_000);
   const pollLimit = rateLimiter(40, 60_000);
@@ -98,6 +117,33 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
     try { return new URL(origin).host === req.headers.host; } catch { return false; }
   }
 
+  // ---------- биржа /vykup ----------
+  async function vykupApi(req, res, url) {
+    const ip = clientIp(req), p = url.pathname.slice('/api/vykup/'.length), token = cookies(req)[VYKUP_COOKIE], u = vykup.userOf(token);
+    if (req.method === 'GET') {
+      if (!vSync(ip)) throw new HttpError(429, 'slow_down', 'Слишком часто. Подождите минуту');
+      if (p === 'sync') return send(res, 200, vykup.sync(u, url.searchParams.get('since')));
+      if (p === 'app') return send(res, 200, { app: vykup.priv(u) });
+      throw new HttpError(404, 'not_found');
+    }
+    if (req.method !== 'POST') throw new HttpError(405, 'method');
+    if (!sameOrigin(req)) throw new HttpError(403, 'origin');
+    const body = await readJson(req);
+    if (p === 'login') { if (!vLogin(ip)) throw new HttpError(429, 'slow_down', 'Слишком много попыток. Подождите 10 минут'); return send(res, 200, vykup.loginStart(body.no)); }
+    if (p === 'login/check') {
+      if (!vCheck(ip)) throw new HttpError(429, 'slow_down', 'Слишком часто. Подождите минуту');
+      const { token: t, maxAge, ...r } = vykup.loginCheck(body.key);
+      return send(res, 200, r, t ? { 'set-cookie': cookie(VYKUP_COOKIE, t, { maxAge, secure: cfg.secureCookies }) } : {});
+    }
+    if (p === 'logout') { vykup.logout(token); return send(res, 200, { ok: true }, { 'set-cookie': cookie(VYKUP_COOKIE, '', { maxAge: 0, secure: cfg.secureCookies }) }); }
+    if (p === 'doc') {
+      if (!u) throw new HttpError(401, 'login', 'Войдите через Telegram');
+      if (!vWrite(u.uid)) throw new HttpError(429, 'slow_down', 'Слишком часто. Подождите минуту');
+      return send(res, 200, vykup.apply(u, body));
+    }
+    throw new HttpError(404, 'not_found');
+  }
+
   // ---------- сайт ----------
   async function siteApi(req, res, url) {
     const ip = clientIp(req);
@@ -110,7 +156,8 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
     }
     if (url.pathname === '/api/health' && req.method === 'GET') {
       const h = bot.health ? bot.health() : {};
-      return send(res, 200, { ok: true, ai: consultant.enabled(), bot: bot.enabled, linked: bot.linked(), botPolling: h.polling ?? null, botError: h.error ?? null });
+      return send(res, 200, { ok: true, ai: consultant.enabled(), bot: bot.enabled, linked: bot.linked(), botPolling: h.polling ?? null, botError: h.error ?? null,
+        exchange: { bot: voice.username?.() || null, own: Boolean(sideBot), polling: sideBot ? sideBot.polling() : h.polling ?? null } });
     }
     // Посетитель ждёт ответ владельца: сообщения владельца после индекса after
     const poll = url.pathname.match(/^\/api\/chat\/([\w-]{8,40})$/);
@@ -409,6 +456,7 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
     }));
     try {
       if (staff && url.pathname.startsWith('/api/portal/')) return await portalApi(req, res, url);
+      if (!staff && url.pathname.startsWith('/api/vykup/')) return await vykupApi(req, res, url);
       if (!staff && url.pathname.startsWith('/api/')) return await siteApi(req, res, url);
       if (url.pathname.startsWith('/api/')) throw new HttpError(404, 'not_found');
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method');
@@ -429,7 +477,7 @@ export function createApp({ cfg, db, bot, log = console, consultantClient, summa
     }
   }
 
-  return { handle, auth, leads, expenses, consultant, dialogs, botcfg, usage, metrics, guard, marketing, production, finance };
+  return { handle, auth, leads, expenses, consultant, dialogs, botcfg, usage, metrics, guard, marketing, production, finance, vykup };
 }
 
 async function main() {
@@ -446,10 +494,12 @@ async function main() {
   }
   const db = openDb(cfg.dataDir);
   const bot = createBot({ token: cfg.botToken, ownerCode: cfg.ownerCode, db, log, timeZone: cfg.timeZone, staffUrl: cfg.staffUrl });
+  const sideBot = cfg.vykupToken && cfg.vykupToken !== cfg.botToken ? createSideBot({ token: cfg.vykupToken, log }) : null;
   cfg.envFile = ENV_FILE;
   // После сохранения ключей на /setup процесс выходит, systemd запускает его снова с новым .env
-  const app = createApp({ cfg, db, bot, log, onSetupSaved: () => setTimeout(() => process.exit(0), 700) });
+  const app = createApp({ cfg, db, bot, sideBot, log, onSetupSaved: () => setTimeout(() => process.exit(0), 700) });
   app.expenses.seed(path.join(ROOT, 'content', 'expenses.seed.json'));
+  app.vykup.seed(JSON.parse(fs.readFileSync(path.join(ROOT, 'content', 'vykup.orders.json'), 'utf8')));
 
   const server = http.createServer((req, res) => { app.handle(req, res); });
   server.headersTimeout = 20_000;
@@ -458,6 +508,7 @@ async function main() {
     log.info(`[app] Market Game слушает 127.0.0.1:${cfg.port} · ИИ: ${app.consultant.enabled() ? 'есть ключ' : 'нет ключа'} · бот: ${bot.enabled ? (bot.linked() ? 'привязан' : 'ждёт /start') : 'нет токена'}`);
   });
   bot.start();
+  sideBot?.start();
   app.expenses.start();
   app.dialogs.start();
   app.metrics.start();
@@ -474,6 +525,7 @@ async function main() {
   const stop = () => {
     log.info('[app] остановка');
     bot.stop();
+    sideBot?.stop();
     app.expenses.stop();
     app.dialogs.stop();
     app.metrics.stop();

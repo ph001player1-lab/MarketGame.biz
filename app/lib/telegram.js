@@ -70,6 +70,77 @@ export function outageDur(ms) {
   return `${Math.floor(m / 60)} ч ${m % 60} мин`;
 }
 
+/** Запрос к Telegram от имени бота с этим токеном. */
+const apiOf = (token) => async (method, body, ms = 20_000) => {
+  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body || {}),
+    signal: AbortSignal.timeout(ms)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!data.ok) throw new Error(`telegram ${method}: ${data.description || res.status}`);
+  return data.result;
+};
+const markupOf = (buttons) => buttons?.length ? { reply_markup: { inline_keyboard: buttons.map((r) => r.map((b) => ({ text: b.text, callback_data: b.data }))) } } : {};
+
+/**
+ * Биржа /vykup пользуется ботом для всех: вход на сайт, уведомления, кнопки.
+ * guest — { onMessage(msg, reply), onCallback(data, from) } из lib/vykup.js.
+ */
+function guestDesk(api, log) {
+  let guest = null;
+  const send = (chat, html, buttons) => api('sendMessage', { chat_id: chat, text: html, parse_mode: 'HTML', disable_web_page_preview: true, ...markupOf(buttons) });
+  return {
+    send,
+    setGuest(g) { guest = g; },
+    /** true — обновление относилось к бирже и обработано */
+    async take(update) {
+      const cq = update.callback_query;
+      if (cq) {
+        if (!guest || !String(cq.data || '').startsWith('vy:')) return false;
+        const text = guest.onCallback(cq.data, cq.from || {}), chat = cq.message?.chat?.id;
+        await api('answerCallbackQuery', { callback_query_id: cq.id, text: text ? 'Готово' : 'Недоступно' }).catch(() => {});
+        if (!text || chat == null) return true;
+        await api('editMessageReplyMarkup', { chat_id: chat, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
+        await api('sendMessage', { chat_id: chat, text }).catch((err) => log.error('[vykup] ответ на кнопку не ушёл:', err.message));
+        return true;
+      }
+      const msg = update.message;
+      if (!guest || !msg?.text || !msg.chat) return false;
+      return guest.onMessage(msg, (html, buttons) => send(msg.chat.id, html, buttons));
+    }
+  };
+}
+
+/** Отдельный бот биржи (VYKUP_BOT_TOKEN): только вход, уведомления и кнопки. */
+export function createSideBot({ token, log = console }) {
+  const api = apiOf(token), desk = guestDesk(api, log);
+  let stopped = false, name = '', lastOk = 0, offset = 0;
+  async function loop() {
+    let pause = 1000;
+    await api('deleteWebhook', { drop_pending_updates: false }).catch(() => {});
+    while (!stopped) {
+      try {
+        if (!name) name = (await api('getMe')).username || '';
+        const updates = await api('getUpdates', { offset, timeout: POLL_WAIT, allowed_updates: ['message', 'callback_query'] }, (POLL_WAIT + 10) * 1000);
+        lastOk = Date.now(); pause = 1000;
+        for (const u of updates) {
+          offset = u.update_id + 1;
+          const done = await desk.take(u).catch((err) => { log.error('[vykup-bot] ошибка ответа:', err.message); return true; });
+          if (!done && u.message?.text) await desk.send(u.message.chat.id, 'Это бот биржи «Заявка на выкуп души». Войти и взять заказ: https://marketgame.biz/vykup/').catch(() => {});
+        }
+      } catch (err) {
+        if (stopped) break;
+        log.error('[vykup-bot] ошибка опроса:', errText(err));
+        await new Promise((r) => setTimeout(r, pause));
+        pause = Math.min(pause * 2, 15_000);
+      }
+    }
+  }
+  return { send: desk.send, setGuest: desk.setGuest, username: () => name, polling: () => Date.now() - lastOk < 90_000, start() { loop(); }, stop() { stopped = true; }, _take: desk.take };
+}
+
 export function createBot({ token, ownerCode, db, log = console, timeZone = 'UTC', staffUrl = '', probe = probeNet, clock = Date.now }) {
   const enabled = Boolean(token);
   let offset = 0;
@@ -78,17 +149,9 @@ export function createBot({ token, ownerCode, db, log = console, timeZone = 'UTC
   let lastOk = 0;
   let lastError = null;
 
-  async function api(method, body, ms = 20_000) {
-    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body || {}),
-      signal: AbortSignal.timeout(ms)
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!data.ok) throw new Error(`telegram ${method}: ${data.description || res.status}`);
-    return data.result;
-  }
+  const api = apiOf(token);
+  const desk = guestDesk(api, log);         // биржа /vykup, пока у неё нет своего бота
+  let myName = '';
 
   const ownerChat = () => getSetting(db, 'owner_chat_id');
 
@@ -100,8 +163,7 @@ export function createBot({ token, ownerCode, db, log = console, timeZone = 'UTC
     const chat = ownerChat();
     if (!enabled || !chat) return false;
     try {
-      const markup = buttons?.length ? { reply_markup: { inline_keyboard: buttons.map((r) => r.map((b) => ({ text: b.text, callback_data: b.data }))) } } : {};
-      await api('sendMessage', { chat_id: chat, text: html, parse_mode: 'HTML', disable_web_page_preview: true, ...markup });
+      await api('sendMessage', { chat_id: chat, text: html, parse_mode: 'HTML', disable_web_page_preview: true, ...markupOf(buttons) });
       return true;
     } catch (err) {
       log.error('[bot] не отправлено:', err.message);
@@ -121,6 +183,7 @@ export function createBot({ token, ownerCode, db, log = console, timeZone = 'UTC
   }
 
   async function handle(update) {
+    if (await desk.take(update)) return;
     if (update.callback_query) return handleCallback(update.callback_query);
     const msg = update.message;
     if (!msg || !msg.text || !msg.chat) return;
@@ -209,6 +272,7 @@ export function createBot({ token, ownerCode, db, log = console, timeZone = 'UTC
       const sentAt = clock(), ms = (POLL_WAIT + 10) * 1000;
       try {
         const updates = await api('getUpdates', { offset, timeout: POLL_WAIT, allowed_updates: ['message', 'callback_query'] }, ms);
+        if (!myName) api('getMe').then((m) => { myName = m.username || ''; }).catch(() => {});
         await pollOk().catch((err) => log.error('[bot] журнал сбоев:', err.message));
         for (const u of updates) {
           offset = u.update_id + 1;
@@ -239,6 +303,9 @@ export function createBot({ token, ownerCode, db, log = console, timeZone = 'UTC
       outage: outage ? { since: outage.since, ms: clock() - outage.since, errors: outage.errors, last: outage.last, verdict: verdictOf(outage.probes, outage.last) } : null }),
     outages,
     notify,
+    send: desk.send,
+    setGuest: desk.setGuest,
+    username: () => myName || getSetting(db, 'bot_username') || '',
     setCallback(fn) { onCallback = fn; },
     start() {
       if (!enabled) { log.warn('[bot] TELEGRAM_BOT_TOKEN не задан — бот выключен'); return; }

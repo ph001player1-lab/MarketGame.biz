@@ -50,7 +50,7 @@ ol b{color:var(--ink)}
     <div class="logo">Market <b>Game</b> · настройка сервера</div>
     <h1>Ключи для бота и консультанта</h1>
     <p>Значения сохраняются только на этом сервере, в файле <code>app/.env</code>. Пустое поле — оставить как есть.</p>
-    <div class="st" id="st" aria-live="polite"><span id="sTg">Telegram-бот</span><span id="sAi">Claude API</span><span id="sLink">Бот привязан к владельцу</span></div>
+    <div class="st" id="st" aria-live="polite"><span id="sTg">Telegram-бот</span><span id="sAi">Claude API</span><span id="sEx">Бот биржи /vykup</span><span id="sLink">Бот привязан к владельцу</span></div>
 
     <form id="f" autocomplete="off">
       <label id="codeL">Код установки <small>его напечатала команда установки в консоли сервера</small>
@@ -59,6 +59,8 @@ ol b{color:var(--ink)}
         <div class="field"><input id="tg" type="password" spellcheck="false"><button class="eye" type="button" data-eye="tg">Показать</button></div></label>
       <label>Ключ Claude API <small>platform.claude.com → API keys → начинается с sk-ant-</small>
         <div class="field"><input id="ai" type="password" spellcheck="false"><button class="eye" type="button" data-eye="ai">Показать</button></div></label>
+      <label>Токен бота биржи marketgame.biz/vykup <small>необязательно: @BotFather → /newbot, отдельный бот для входа и уведомлений</small>
+        <div class="field"><input id="ex" type="password" spellcheck="false"><button class="eye" type="button" data-eye="ex">Показать</button></div></label>
       <button class="btn" type="submit" id="save">Проверить и сохранить</button>
       <p class="err" id="err" role="alert"></p>
     </form>
@@ -89,6 +91,7 @@ async function post(path, body) {
 function show(s) {
   $('#sTg').classList.toggle('ok', s.telegram);
   $('#sAi').classList.toggle('ok', s.claude);
+  $('#sEx').classList.toggle('ok', s.exchange);
   $('#sLink').classList.toggle('ok', s.botLinked);
   $('#sTg').textContent = 'Telegram-бот' + (s.botUsername ? ' @' + s.botUsername : '');
   if (s.telegram && s.startLink && !s.botLinked) {
@@ -111,8 +114,8 @@ $('#f').onsubmit = async (e) => {
   e.preventDefault();
   $('#err').textContent = ''; $('#save').disabled = true; $('#save').textContent = 'Проверяю…';
   try {
-    const r = await post('/setup/save', { code: $('#code').value, telegramToken: $('#tg').value, anthropicKey: $('#ai').value });
-    $('#tg').value = ''; $('#ai').value = '';
+    const r = await post('/setup/save', { code: $('#code').value, telegramToken: $('#tg').value, anthropicKey: $('#ai').value, vykupToken: $('#ex').value });
+    $('#tg').value = ''; $('#ai').value = ''; $('#ex').value = '';
     $('#save').textContent = 'Сохранено. Сервер перезапускается…';
     if (r.warnings && r.warnings.length) $('#err').textContent = r.warnings.join(' ');
     // Ждём, пока сервер поднимется с новыми ключами

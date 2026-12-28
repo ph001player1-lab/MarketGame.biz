@@ -57,6 +57,7 @@ export function createSetup({ cfg, db, auth, sessionToken, envFile, checks = { c
       hasSetupCode: Boolean(cfg.setupCode),
       telegram: Boolean(process.env.TELEGRAM_BOT_TOKEN),
       claude: Boolean(process.env.ANTHROPIC_API_KEY),
+      exchange: Boolean(process.env.VYKUP_BOT_TOKEN),
       botLinked: Boolean(getSetting(db, 'owner_chat_id')),
       botUsername: ok ? getSetting(db, 'bot_username') : null,
       startLink: ok ? startLink() : null
@@ -67,8 +68,11 @@ export function createSetup({ cfg, db, auth, sessionToken, envFile, checks = { c
     if (!allowed(req, body.code)) throw new HttpError(403, 'bad_setup_code', 'Неверный код установки');
     const tg = String(body.telegramToken || '').trim();
     const key = String(body.anthropicKey || '').trim();
-    if (!tg && !key) throw new HttpError(400, 'empty', 'Заполните хотя бы одно поле');
+    const ex = String(body.vykupToken || '').trim();
+    if (!tg && !key && !ex) throw new HttpError(400, 'empty', 'Заполните хотя бы одно поле');
     if (tg && !TG_TOKEN.test(tg)) throw new HttpError(400, 'bad_telegram', 'Не похоже на токен бота. Он выглядит так: 1234567890:AA…');
+    if (ex && !TG_TOKEN.test(ex)) throw new HttpError(400, 'bad_telegram', 'Не похоже на токен бота биржи. Он выглядит так: 1234567890:AA…');
+    if (ex && ex === (tg || process.env.TELEGRAM_BOT_TOKEN)) throw new HttpError(400, 'bad_telegram', 'Это токен служебного бота. Для биржи создайте отдельного в @BotFather');
     if (key && !CLAUDE_KEY.test(key)) throw new HttpError(400, 'bad_claude', 'Не похоже на ключ Claude API. Он начинается с sk-ant-');
 
     const values = {};
@@ -80,6 +84,7 @@ export function createSetup({ cfg, db, auth, sessionToken, envFile, checks = { c
       // Новый бот — значит, привязку владельца надо сделать заново
       if (tg !== process.env.TELEGRAM_BOT_TOKEN) setSetting(db, 'owner_chat_id', null);
     }
+    if (ex) { await checks.checkTelegram(ex); values.VYKUP_BOT_TOKEN = ex; }
     if (key) {
       const r = await checks.checkAnthropic(key, cfg.model);
       if (r.warning) warnings.push(r.warning);
